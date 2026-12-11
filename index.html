@@ -6,28 +6,22 @@
   <title>Borjomi Heritage Atlas — Georgian Cultural Heritage Map</title>
   <meta name="description" content="Interactive cultural heritage map of Borjomi Municipality and the historical Tori Gorge in Georgia — fortresses, medieval churches, monastery ruins, historic palaces, and landmarks.">
 
-  <!-- Fonts: Editorial Serif + Clean Sans + Authentic Georgian Script -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Noto+Sans+Georgian:wght@400;500;600;700&family=Noto+Serif+Georgian:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-
-  <!-- Leaflet Interactive Map -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <a class="skip-link" href="#map-stage" data-i18n="skipLink">Skip to Borjomi Map</a>
 
   <div class="app-shell">
-    <!-- Top Atlas Header -->
     <header class="top-bar">
       <div class="brand">
         <button type="button" id="sidebar-toggle" class="icon-btn mobile-only" aria-label="Toggle heritage catalog" aria-expanded="true" aria-controls="atlas-sidebar">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
         <div class="brand-emblem" aria-hidden="true">
-          <!-- Stylized Georgian Bolnisi-inspired geometric emblem -->
           <svg viewBox="0 0 36 36" fill="none">
             <circle cx="18" cy="18" r="16.5" stroke="currentColor" stroke-width="1.5"/>
             <circle cx="18" cy="18" r="13" stroke="currentColor" stroke-width="0.8" stroke-dasharray="2 2"/>
@@ -39,18 +33,17 @@
           </svg>
         </div>
         <div class="brand-text">
-          <h1 id="brand-title" data-i18n="brandTitle">Borjomi Heritage Atlas</h1>
+          <h1 data-i18n="brandTitle">Borjomi Heritage Atlas</h1>
           <p class="brand-subtitle">
             <span id="brand-sub-primary" class="georgian-script" data-i18n="brandSubPrimary">ბორჯომის კულტურული მემკვიდრეობის რუკა</span>
             <span class="dot-sep" aria-hidden="true">·</span>
-            <span id="brand-sub-secondary" data-i18n="brandSubSecondary">Historical Tori Gorge</span>
+            <span data-i18n="brandSubSecondary">Historical Tori Gorge</span>
           </p>
         </div>
       </div>
 
       <div class="header-actions">
-        <!-- Curator-only editing controls (hidden from public visitors) -->
-        <button type="button" id="drop-pin-btn" class="btn btn-secondary curator-only" aria-pressed="false" title="Click on the map to place a new heritage site">
+        <button type="button" id="drop-pin-btn" class="btn btn-secondary curator-only" aria-pressed="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
           <span data-i18n="dropPin">Drop Pin on Map</span>
         </button>
@@ -60,17 +53,11 @@
           <span data-i18n="addSite">Add Heritage Site</span>
         </button>
 
-        <button type="button" id="data-tools-btn" class="icon-btn curator-only" title="Export, import, or download sites.json" aria-label="Export or import heritage data">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        </button>
-
-        <!-- Language Switcher: English / Georgian -->
         <div class="lang-switcher" role="group" aria-label="Language">
           <button type="button" class="lang-btn active" data-lang="en" aria-pressed="true" title="English">EN</button>
           <button type="button" class="lang-btn" data-lang="ka" aria-pressed="false" title="ქართული" lang="ka">ქარ</button>
         </div>
 
-        <!-- Discreet Curator Lock Button -->
         <button type="button" id="curator-auth-btn" class="btn btn-curator-lock" title="Curator Sign-In (Owner Only)" aria-label="Curator Sign-In">
           <svg class="lock-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
           <svg class="lock-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
@@ -84,7 +71,6 @@
       </div>
     </header>
 
-    <!-- Curator Status & Live Publish Strip (Visible ONLY when authenticated as Curator) -->
     <div id="curator-bar" class="curator-bar curator-only" role="region" aria-label="Curator publishing bar">
       <div class="curator-bar-left">
         <span class="curator-dot" aria-hidden="true"></span>
@@ -102,9 +88,7 @@
       </div>
     </div>
 
-    <!-- Main Workspace: Sidebar Catalog + Interactive Map -->
     <div class="workspace">
-      <!-- Left Heritage Explorer Sidebar -->
       <aside id="atlas-sidebar" class="sidebar" aria-label="Heritage sites explorer">
         <div class="sidebar-controls">
           <div class="search-field">
@@ -113,7 +97,6 @@
             <button type="button" id="clear-search-btn" class="clear-search hidden" aria-label="Clear search">×</button>
           </div>
 
-          <!-- Category Filter Chips -->
           <div class="filter-section">
             <div class="filter-header">
               <span class="filter-label" data-i18n="categoriesHeading">Heritage Categories</span>
@@ -122,7 +105,6 @@
             <div id="category-chips" class="category-chips" role="group" aria-label="Filter by heritage category"></div>
           </div>
 
-          <!-- Historical Period Filter -->
           <div class="secondary-filters">
             <label class="select-wrap">
               <span class="sr-only">Filter by era</span>
@@ -143,15 +125,12 @@
           </div>
         </div>
 
-        <!-- Scrollable Heritage List -->
         <div id="site-list" class="site-list" role="list" aria-label="Filtered cultural heritage sites"></div>
       </aside>
 
-      <!-- Map Stage -->
       <main id="map-stage" class="map-stage">
         <div id="map" class="map-canvas" role="application" aria-label="Interactive map of Borjomi cultural heritage sites"></div>
 
-        <!-- Interactive Drop-Pin Banner (Curator Only) -->
         <div id="drop-pin-banner" class="drop-pin-banner hidden" role="status" aria-live="polite">
           <div class="drop-pin-pulse" aria-hidden="true"></div>
           <div class="drop-pin-copy">
@@ -161,7 +140,6 @@
           <button type="button" id="cancel-drop-pin" class="btn btn-ghost-light" data-i18n="cancel">Cancel</button>
         </div>
 
-        <!-- Floating Map Controls: Basemap + View Actions -->
         <div class="map-floating-controls">
           <div class="basemap-switcher" role="group" aria-label="Map style">
             <button type="button" class="basemap-btn active" data-basemap="topo" data-i18n="basemapTopo">Terrain</button>
@@ -182,14 +160,12 @@
           </div>
         </div>
 
-        <!-- Bottom-left Live Coordinates Readout -->
         <div class="map-bottom-bar">
           <div id="coords-readout" class="coords-chip" aria-label="Cursor coordinates">
             41.8389° N, 43.3792° E · Borjomi Gorge
           </div>
         </div>
 
-        <!-- Site Detail Inspection Drawer -->
         <section id="detail-panel" class="detail-panel hidden" aria-label="Selected heritage site details" aria-live="polite">
           <button type="button" id="close-detail-btn" class="detail-close-btn" aria-label="Close site details">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
@@ -200,7 +176,7 @@
     </div>
   </div>
 
-  <!-- Native Modal Dialog: Curator Sign-In (GitHub Repository Owner Only) -->
+  <!-- Curator Sign-In Modal -->
   <dialog id="curator-dialog" class="atlas-dialog atlas-dialog-sm" closedby="any" aria-labelledby="curator-dialog-title">
     <form id="curator-form" class="dialog-form" novalidate>
       <header class="dialog-header">
@@ -239,11 +215,6 @@
             <li>Under <strong>Repository permissions</strong>, set <strong>Contents</strong> to <strong>Read and write</strong>, then click <strong>Generate token</strong> and paste it above.</li>
           </ol>
         </details>
-
-        <div id="local-preview-box" class="local-preview-box hidden">
-          <p class="small-muted" data-i18n="localPreviewHint">Running locally — want to preview Curator Mode without publishing to GitHub?</p>
-          <button type="button" id="local-curator-btn" class="btn btn-secondary" data-i18n="localPreviewBtn">Unlock Local Preview Mode</button>
-        </div>
       </div>
 
       <footer class="dialog-footer">
@@ -253,7 +224,7 @@
     </form>
   </dialog>
 
-  <!-- Native Modal Dialog: Add / Edit Heritage Site (Curator Only) -->
+  <!-- Add / Edit Heritage Site Modal (Curator Only) -->
   <dialog id="site-dialog" class="atlas-dialog" closedby="any" aria-labelledby="dialog-title">
     <form id="site-form" class="dialog-form" novalidate>
       <header class="dialog-header">
@@ -327,7 +298,6 @@
           </div>
         </div>
 
-        <!-- Coordinates Picker Block -->
         <fieldset class="coords-fieldset">
           <legend>Map Coordinates <span class="req">*</span></legend>
           <div class="coords-row">
@@ -368,7 +338,6 @@
           </div>
         </div>
 
-        <!-- Optional Georgian Translation Fields -->
         <details class="token-guide ka-editor-fields">
           <summary>Georgian Translation / ქართული ტექსტი (optional)</summary>
           <div class="ka-fields-stack">
@@ -403,7 +372,6 @@
           </div>
         </details>
 
-        <!-- Optional Photo Upload or URL -->
         <div class="photo-section">
           <label for="field-image-url">Photograph <span class="opt">(optional — paste URL or upload image)</span></label>
           <div class="photo-inputs">
@@ -427,50 +395,9 @@
     </form>
   </dialog>
 
-  <!-- Native Modal Dialog: Export / Import / Backup (Curator Only) -->
-  <dialog id="data-dialog" class="atlas-dialog atlas-dialog-sm" closedby="any" aria-labelledby="data-dialog-title">
-    <div class="dialog-form">
-      <header class="dialog-header">
-        <div>
-          <p class="dialog-eyebrow" data-i18n="backupEyebrow">Curator Backup Tools</p>
-          <h2 id="data-dialog-title" data-i18n="backupTitle">Export &amp; Import Registry</h2>
-        </div>
-        <button type="button" id="close-data-dialog" class="icon-btn" aria-label="Close dialog">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
-        </button>
-      </header>
-
-      <div class="dialog-body data-tools-body">
-        <p class="dialog-intro" data-i18n="backupIntro">
-          Use Publish Live in the Curator bar to push changes straight to borjomi-heritage.github.io, or download sites.json / GeoJSON backups below.
-        </p>
-
-        <div class="data-card">
-          <h3 data-i18n="backupDownloadHeading">Download Registry Files</h3>
-          <div class="data-btn-row">
-            <button type="button" id="export-json-btn" class="btn btn-secondary" data-i18n="downloadSitesJson">Download sites.json</button>
-            <button type="button" id="export-geojson-btn" class="btn btn-secondary" data-i18n="backupGeoJson">Download GeoJSON</button>
-          </div>
-        </div>
-
-        <div class="data-card">
-          <h3 data-i18n="backupImportHeading">Import Sites (JSON)</h3>
-          <p class="small-muted" data-i18n="backupImportDesc">Merge heritage sites from a JSON file into your current curator draft.</p>
-          <label class="btn btn-secondary file-upload-btn">
-            <input type="file" id="import-json-file" accept=".json,application/json" class="sr-only">
-            <span data-i18n="backupChooseFile">Choose JSON File to Merge</span>
-          </label>
-        </div>
-      </div>
-    </div>
-  </dialog>
-
-  <!-- Toast Notification Region -->
   <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
 
-  <!-- Leaflet Script & App Modules -->
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script src="data.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

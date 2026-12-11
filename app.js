@@ -1,37 +1,201 @@
-/**
- * Borjomi Heritage Atlas — Main Application Logic
- * Bilingual (English / Georgian) public read-only heritage atlas backed by sites.json,
- * with owner-only GitHub Curator Mode that verifies repository write permission
- * and publishes changes live to GitHub Pages.
- */
-
 (() => {
   'use strict';
 
-  const GITHUB_OWNER = 'borjomi-heritage';
-  const GITHUB_REPO = 'borjomi-heritage.github.io';
-  const GITHUB_BRANCH = 'main';
+  const REPO = 'borjomi-heritage/borjomi-heritage.github.io';
   const SITES_PATH = 'sites.json';
-
-  const TOKEN_SESSION_KEY = 'borjomi_curator_token_session';
-  const TOKEN_LOCAL_KEY = 'borjomi_curator_token_local';
-  const DRAFT_STORAGE_KEY = 'borjomi_curator_draft_v1';
-  const THEME_KEY = 'borjomi_atlas_theme';
-  const LANG_KEY = 'borjomi_atlas_lang';
-
   const BORJOMI_CENTER = [41.816, 43.368];
   const BORJOMI_ZOOM = 11;
 
-  const CATEGORIES = window.BORJOMI_CATEGORIES;
-  const I18N = window.BORJOMI_I18N;
-  const DEFAULT_SITES = window.BORJOMI_DEFAULT_SITES;
+  const $ = (id) => document.getElementById(id);
 
-  const IS_LOCAL_ENV =
-    location.protocol === 'file:' ||
-    location.hostname === 'localhost' ||
-    location.hostname === '127.0.0.1';
+  const CATEGORIES = {
+    fortress: {
+      id: 'fortress', label: 'Fortresses & Towers', georgian: 'ციხესიმაგრეები და კოშკები', color: '#9c2f27',
+      icon: '<path d="M4 21h16"/><path d="M5 21V9h14v12"/><path d="M5 9V5h3v2h2.5V5h3v2H16V5h3v4"/><path d="M10 21v-5a2 2 0 0 1 4 0v5"/><path d="M8.5 12h.01M15.5 12h.01"/>'
+    },
+    church: {
+      id: 'church', label: 'Churches & Basilicas', georgian: 'ეკლესიები და ბაზილიკები', color: '#b47a1c',
+      icon: '<path d="M12 2v5"/><path d="M9.5 4.5h5"/><path d="M8 10l4-3 4 3"/><path d="M6 21V11l6-4 6 4v10"/><path d="M3 21h18"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/>'
+    },
+    monastery: {
+      id: 'monastery', label: 'Monasteries & Ruins', georgian: 'მონასტრები და ნანგრევები', color: '#215c45',
+      icon: '<path d="M3 21h18"/><path d="M5 21V11a7 7 0 0 1 14 0v10"/><path d="M9 21v-7a3 3 0 0 1 6 0v7"/><path d="M12 4v2"/><path d="M5 11h14"/>'
+    },
+    palace: {
+      id: 'palace', label: 'Palaces & Historic Estates', georgian: 'სასახლეები და მუზეუმები', color: '#344e7a',
+      icon: '<path d="M3 21h18"/><path d="M5 21V9l7-4 7 4v12"/><path d="M9 21v-5h6v5"/><path d="M8 12h.01M12 12h.01M16 12h.01"/><path d="M12 2v3"/>'
+    },
+    landmark: {
+      id: 'landmark', label: 'Bridges & Landmarks', georgian: 'ხიდები და ძეგლები', color: '#1b6b73',
+      icon: '<path d="M2 16h20"/><path d="M4 16v-3a8 8 0 0 1 16 0v3"/><path d="M6 16v4M18 16v4"/><path d="M9 16v-5M12 16v-6M15 16v-5"/>'
+    },
+    archaeological: {
+      id: 'archaeological', label: 'Archaeological & Other', georgian: 'არქეოლოგიური ძეგლები', color: '#6b4c3b',
+      icon: '<path d="M4 20h16"/><path d="M7 20l1.5-10h7L17 20"/><path d="M9 10V6l3-2 3 2v4"/><path d="M10 15h4"/>'
+    }
+  };
 
-  // Application State
+  const I18N = {
+    en: {
+      pageTitle: 'Borjomi Heritage Atlas — Georgian Cultural Heritage Map',
+      skipLink: 'Skip to Borjomi Map',
+      brandTitle: 'Borjomi Heritage Atlas',
+      brandSubPrimary: 'ბორჯომის კულტურული მემკვიდრეობის რუკა',
+      brandSubSecondary: 'Historical Tori Gorge',
+      dropPin: 'Drop Pin on Map',
+      addSite: 'Add Heritage Site',
+      curatorBtn: 'Curator',
+      curatorSignOut: 'Sign Out',
+      discardChanges: 'Discard Changes',
+      publishLive: 'Publish Live',
+      published: 'Published',
+      publishing: 'Publishing…',
+      curatorStatusLive: 'All heritage sites match live borjomi-heritage.github.io',
+      curatorStatusDirty: 'Unpublished edits — click Publish Live to update the public map',
+      curatorStatusPublishing: 'Publishing sites.json to GitHub…',
+      unsavedBadge: 'Unsaved edits',
+      searchPlaceholder: 'Search forts, churches, ruins…',
+      categoriesHeading: 'Heritage Categories',
+      resetFilters: 'Reset filters',
+      eraAll: 'All Historical Eras',
+      eraEarly: 'Early Medieval (4th–10th c.)',
+      eraGolden: 'Golden Age (11th–13th c.)',
+      eraLate: 'Late Medieval (14th–18th c.)',
+      eraModern: '19th–20th Century',
+      eraOther: 'Other / Unspecified',
+      showingAll: (n) => `Showing all ${n} heritage sites`,
+      showingFiltered: (s, t) => `Showing ${s} of ${t} sites`,
+      noResultsTitle: 'No Matching Monuments',
+      noResultsPublic: 'Try clearing or adjusting your search and category filters.',
+      noResultsCurator: 'Try clearing a filter, or add a new Borjomi heritage site to the registry.',
+      resetFiltersBtn: 'Reset Filters',
+      addSiteShort: '+ Add Heritage Site',
+      dropPinActiveTitle: 'Pin Placement Mode Active',
+      dropPinActiveDesc: 'Click anywhere on the Borjomi map to mark the site location',
+      cancel: 'Cancel',
+      basemapTopo: 'Terrain',
+      basemapVoyager: 'Atlas',
+      basemapSatellite: 'Satellite',
+      basemapLight: 'Clean',
+      fitAll: 'Fit All',
+      borjomiBtn: 'Borjomi',
+      borjomiGorge: 'Borjomi Gorge',
+      borjomiMunicipality: 'Borjomi Municipality',
+      metaEra: 'Century / Era',
+      metaCondition: 'Condition',
+      metaLocation: 'Location',
+      metaCategoryAlt: 'Category (KA)',
+      detailOverview: 'Historical Overview',
+      detailHighlights: 'Architectural & Cultural Highlights',
+      detailAccess: 'Access & Visiting Notes',
+      noDescription: 'No description provided yet.',
+      copy: 'Copy',
+      googleMaps: 'Google Maps ↗',
+      editDetails: 'Edit Details',
+      deleteSite: 'Delete Site',
+      curatorEyebrow: 'Owner Access Only',
+      curatorDialogTitle: 'Curator Sign-In',
+      curatorIntro: `Only the repository owner with write permission to ${REPO} can add, edit, delete, and publish heritage sites live for all visitors.`,
+      curatorTokenLabel: 'GitHub Personal Access Token',
+      curatorRemember: 'Stay signed in on this browser (stored only on your device)',
+      curatorGuideSummary: 'How to create your private Curator Token (takes 30 seconds)',
+      verifyUnlock: 'Verify & Unlock',
+      verifying: 'Verifying…',
+      editorEyebrow: 'Curator Registry Editor',
+      editorAddTitle: 'Add Cultural Heritage Site',
+      editorEditTitle: 'Edit Heritage Site',
+      saveToDraft: 'Save to Draft',
+      updateDraft: 'Update Draft',
+      conditions: {}
+    },
+    ka: {
+      pageTitle: 'ბორჯომის მემკვიდრეობის ატლასი — კულტურული მემკვიდრეობის რუკა',
+      skipLink: 'გადასვლა ბორჯომის რუკაზე',
+      brandTitle: 'ბორჯომის მემკვიდრეობის ატლასი',
+      brandSubPrimary: 'Borjomi Cultural Heritage Atlas',
+      brandSubSecondary: 'ისტორიული თორის ხეობა',
+      dropPin: 'რუკაზე მონიშვნა',
+      addSite: 'ძეგლის დამატება',
+      curatorBtn: 'კურატორი',
+      curatorSignOut: 'გასვლა',
+      discardChanges: 'გაუქმება',
+      publishLive: 'გამოქვეყნება',
+      published: 'გამოქვეყნებულია',
+      publishing: 'ქვეყნდება…',
+      curatorStatusLive: 'ყველა ძეგლი სინქრონიზებულია borjomi-heritage.github.io-სთან',
+      curatorStatusDirty: 'გამოუქვეყნებელი ცვლილებები — დააჭირეთ „გამოქვეყნებას“',
+      curatorStatusPublishing: 'sites.json იგზავნება GitHub-ზე…',
+      unsavedBadge: 'გამოუქვეყნებელი',
+      searchPlaceholder: 'ძებნა: ციხე, ტაძარი…',
+      categoriesHeading: 'მემკვიდრეობის კატეგორიები',
+      resetFilters: 'გასუფთავება',
+      eraAll: 'ყველა ისტორიული ეპოქა',
+      eraEarly: 'ადრეული შუა საუკუნეები (IV–X სს.)',
+      eraGolden: 'ოქროს ხანა (XI–XIII სს.)',
+      eraLate: 'გვიანი შუა საუკუნეები (XIV–XVIII სს.)',
+      eraModern: 'XIX–XX საუკუნე',
+      eraOther: 'სხვა / უცნობი',
+      showingAll: (n) => `ნაჩვენებია ყველა ${n} ძეგლი`,
+      showingFiltered: (s, t) => `ნაჩვენებია ${s} / ${t} ძეგლი`,
+      noResultsTitle: 'ძეგლები ვერ მოიძებნა',
+      noResultsPublic: 'სცადეთ ძებნის ან კატეგორიის ფილტრის გასუფთავება.',
+      noResultsCurator: 'გაასუფთავეთ ფილტრი ან დაამატეთ ახალი კულტურული ძეგლი.',
+      resetFiltersBtn: 'ფილტრის გასუფთავება',
+      addSiteShort: '+ ძეგლის დამატება',
+      dropPinActiveTitle: 'რუკაზე მონიშვნის რეჟიმი',
+      dropPinActiveDesc: 'დააწკაპუნეთ ბორჯომის რუკაზე ძეგლის მდებარეობის ასარჩევად',
+      cancel: 'გაუქმება',
+      basemapTopo: 'რელიეფი',
+      basemapVoyager: 'ატლასი',
+      basemapSatellite: 'სატელიტი',
+      basemapLight: 'მინიმალური',
+      fitAll: 'ყველა ძეგლი',
+      borjomiBtn: 'ბორჯომი',
+      borjomiGorge: 'ბორჯომის ხეობა',
+      borjomiMunicipality: 'ბორჯომის მუნიციპალიტეტი',
+      metaEra: 'საუკუნე / ეპოქა',
+      metaCondition: 'მდგომარეობა',
+      metaLocation: 'მდებარეობა',
+      metaCategoryAlt: 'კატეგორია (EN)',
+      detailOverview: 'ისტორიული მიმოხილვა',
+      detailHighlights: 'არქიტექტურული და კულტურული ღირებულება',
+      detailAccess: 'მისასვლელი და ვიზიტის შენიშვნები',
+      noDescription: 'აღწერა ჯერ არ არის დამატებული.',
+      copy: 'კოპირება',
+      googleMaps: 'Google რუკა ↗',
+      editDetails: 'რედაქტირება',
+      deleteSite: 'წაშლა',
+      curatorEyebrow: 'მხოლოდ მფლობელისთვის',
+      curatorDialogTitle: 'კურატორის შესვლა',
+      curatorIntro: `ძეგლების დამატება, რედაქტირება, წაშლა და გამოქვეყნება შეუძლია მხოლოდ ${REPO} რეპოზიტორიის მფლობელს.`,
+      curatorTokenLabel: 'GitHub პერსონალური წვდომის ტოკენი',
+      curatorRemember: 'დამიმახსოვრე ამ ბრაუზერში (ინახება მხოლოდ თქვენს მოწყობილობაზე)',
+      curatorGuideSummary: 'როგორ შევქმნათ კურატორის ტოკენი (30 წამში)',
+      verifyUnlock: 'შემოწმება და გახსნა',
+      verifying: 'მოწმდება…',
+      editorEyebrow: 'კურატორის რეესტრი',
+      editorAddTitle: 'კულტურული ძეგლის დამატება',
+      editorEditTitle: 'ძეგლის რედაქტირება',
+      saveToDraft: 'შენახვა მონახაზში',
+      updateDraft: 'მონახაზის განახლება',
+      conditions: {
+        'Active Monastery': 'მოქმედი მონასტერი',
+        'Active Monument': 'მოქმედი ძეგლი',
+        'Preserved Structure': 'შემორჩენილი ნაგებობა',
+        'Atmospheric Ruins': 'ნანგრევები',
+        'Partially Restored': 'ნაწილობრივ აღდგენილი',
+        'Archaeological Site': 'არქეოლოგიური ძეგლი'
+      }
+    }
+  };
+
+  const BASEMAPS = {
+    topo: { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', attr: 'Tiles &copy; Esri &mdash; Topographic Relief', maxZoom: 18, dark: true },
+    voyager: { url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', attr: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 19, dark: true },
+    satellite: { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', attr: 'Imagery &copy; Esri, Maxar', maxZoom: 18, dark: false },
+    light: { url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', attr: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 19, dark: true }
+  };
+
   const state = {
     lang: 'en',
     sites: [],
@@ -44,947 +208,222 @@
     dropPinMode: false,
     returningToDialog: false,
     uploadedImageDataUrl: '',
-    lastCursorLatLng: { lat: 41.8389, lng: 43.3792 },
-
-    // Curator Auth State (strictly false for public visitors)
+    cursor: { lat: 41.8389, lng: 43.3792 },
     isCurator: false,
-    curatorModeType: null, // 'github' | 'local-preview'
     curatorUser: '',
     curatorToken: '',
     hasPendingChanges: false,
     isPublishing: false
   };
 
-  // Leaflet References
   let map = null;
-  let activeTileLayer = null;
-  const markersById = new Map();
-  let tempPinMarker = null;
+  let tileLayer = null;
+  let tempPin = null;
+  const markers = new Map();
 
-  // Basemap Tile Definitions (Free, No API Key Required)
-  const BASEMAPS = {
-    topo: {
-      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
-      attribution: 'Tiles &copy; Esri &mdash; Topographic Relief',
-      maxZoom: 18,
-      darkenInDarkMode: true
-    },
-    voyager: {
-      url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
-      maxZoom: 19,
-      darkenInDarkMode: true
-    },
-    satellite: {
-      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-      attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics',
-      maxZoom: 18,
-      darkenInDarkMode: false
-    },
-    light: {
-      url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
-      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
-      maxZoom: 19,
-      darkenInDarkMode: true
-    }
+  /* --- Helpers --- */
+
+  const t = (key, ...args) => {
+    const val = (I18N[state.lang] || I18N.en)[key] ?? I18N.en[key] ?? key;
+    return typeof val === 'function' ? val(...args) : val;
   };
 
-  // DOM Cache
-  const dom = {
-    sidebar: document.getElementById('atlas-sidebar'),
-    sidebarToggle: document.getElementById('sidebar-toggle'),
-    searchInput: document.getElementById('search-input'),
-    clearSearchBtn: document.getElementById('clear-search-btn'),
-    categoryChips: document.getElementById('category-chips'),
-    resetFiltersBtn: document.getElementById('reset-filters-btn'),
-    eraFilter: document.getElementById('era-filter'),
-    siteCountLabel: document.getElementById('site-count-label'),
-    unsavedCountBadge: document.getElementById('unsaved-count-badge'),
-    siteList: document.getElementById('site-list'),
-
-    langBtns: document.querySelectorAll('.lang-btn'),
-    brandSubPrimary: document.getElementById('brand-sub-primary'),
-
-    mapEl: document.getElementById('map'),
-    dropPinBtn: document.getElementById('drop-pin-btn'),
-    dropPinBanner: document.getElementById('drop-pin-banner'),
-    cancelDropPinBtn: document.getElementById('cancel-drop-pin'),
-    addSiteBtn: document.getElementById('add-site-btn'),
-    fitAllBtn: document.getElementById('fit-all-btn'),
-    centerBorjomiBtn: document.getElementById('center-borjomi-btn'),
-    coordsReadout: document.getElementById('coords-readout'),
-    basemapBtns: document.querySelectorAll('.basemap-btn'),
-
-    // Curator UI
-    curatorAuthBtn: document.getElementById('curator-auth-btn'),
-    curatorBtnLabel: document.getElementById('curator-btn-label'),
-    curatorBar: document.getElementById('curator-bar'),
-    curatorIdentity: document.getElementById('curator-identity'),
-    curatorDirtyStatus: document.getElementById('curator-dirty-status'),
-    discardDraftBtn: document.getElementById('discard-draft-btn'),
-    publishLiveBtn: document.getElementById('publish-live-btn'),
-    publishBtnLabel: document.getElementById('publish-btn-label'),
-    curatorSignoutBtn: document.getElementById('curator-signout-btn'),
-
-    curatorDialog: document.getElementById('curator-dialog'),
-    curatorForm: document.getElementById('curator-form'),
-    curatorErrorBanner: document.getElementById('curator-error-banner'),
-    curatorTokenInput: document.getElementById('curator-token-input'),
-    curatorRemember: document.getElementById('curator-remember'),
-    verifyCuratorBtn: document.getElementById('verify-curator-btn'),
-    closeCuratorDialogBtn: document.getElementById('close-curator-dialog'),
-    cancelCuratorDialogBtn: document.getElementById('cancel-curator-dialog'),
-    localPreviewBox: document.getElementById('local-preview-box'),
-    localCuratorBtn: document.getElementById('local-curator-btn'),
-
-    detailPanel: document.getElementById('detail-panel'),
-    detailContent: document.getElementById('detail-content'),
-    closeDetailBtn: document.getElementById('close-detail-btn'),
-
-    siteDialog: document.getElementById('site-dialog'),
-    dialogTitle: document.getElementById('dialog-title'),
-    siteForm: document.getElementById('site-form'),
-    formErrorBanner: document.getElementById('form-error-banner'),
-    closeSiteDialogBtn: document.getElementById('close-site-dialog'),
-    cancelSiteDialogBtn: document.getElementById('cancel-site-dialog'),
-    pickOnMapBtn: document.getElementById('pick-on-map-btn'),
-    saveSiteBtn: document.getElementById('save-site-btn'),
-
-    fieldId: document.getElementById('site-id'),
-    fieldName: document.getElementById('field-name'),
-    fieldGeorgian: document.getElementById('field-georgian'),
-    fieldCategory: document.getElementById('field-category'),
-    fieldEra: document.getElementById('field-era'),
-    fieldPeriod: document.getElementById('field-period'),
-    fieldCondition: document.getElementById('field-condition'),
-    fieldArea: document.getElementById('field-area'),
-    fieldLat: document.getElementById('field-lat'),
-    fieldLng: document.getElementById('field-lng'),
-    fieldSummary: document.getElementById('field-summary'),
-    fieldDescription: document.getElementById('field-description'),
-    fieldHighlights: document.getElementById('field-highlights'),
-    fieldAccess: document.getElementById('field-access'),
-
-    fieldEraKa: document.getElementById('field-era-ka'),
-    fieldAreaKa: document.getElementById('field-area-ka'),
-    fieldSummaryKa: document.getElementById('field-summary-ka'),
-    fieldDescriptionKa: document.getElementById('field-description-ka'),
-    fieldHighlightsKa: document.getElementById('field-highlights-ka'),
-    fieldAccessKa: document.getElementById('field-access-ka'),
-
-    fieldImageUrl: document.getElementById('field-image-url'),
-    fieldImageFile: document.getElementById('field-image-file'),
-    photoPreviewWrap: document.getElementById('photo-preview-wrap'),
-    photoPreviewImg: document.getElementById('photo-preview-img'),
-    removePhotoBtn: document.getElementById('remove-photo-btn'),
-
-    dataToolsBtn: document.getElementById('data-tools-btn'),
-    dataDialog: document.getElementById('data-dialog'),
-    closeDataDialogBtn: document.getElementById('close-data-dialog'),
-    exportJsonBtn: document.getElementById('export-json-btn'),
-    exportGeojsonBtn: document.getElementById('export-geojson-btn'),
-    importJsonFile: document.getElementById('import-json-file'),
-
-    themeToggle: document.getElementById('theme-toggle'),
-    toastRegion: document.getElementById('toast-region')
-  };
-
-  /* --------------------------------------------------------------------------
-     Internationalization (EN / KA) Helpers
-     -------------------------------------------------------------------------- */
-
-  function t(key, ...args) {
-    const dict = I18N[state.lang] || I18N.en;
-    const val = dict[key] !== undefined ? dict[key] : I18N.en[key];
-    if (typeof val === 'function') return val(...args);
-    return val ?? key;
-  }
-
-  function getCategory(catId) {
-    return CATEGORIES[catId] || CATEGORIES.archaeological;
-  }
-
-  function getCategoryLabel(catId) {
-    const cat = getCategory(catId);
-    return state.lang === 'ka' ? cat.georgian : cat.label;
-  }
-
-  function getCategoryAltLabel(catId) {
-    const cat = getCategory(catId);
-    return state.lang === 'ka' ? cat.label : cat.georgian;
-  }
-
-  function getConditionLabel(condition) {
-    const dict = (I18N[state.lang] && I18N[state.lang].conditions) || {};
-    return dict[condition] || condition || '';
-  }
-
-  function getLocalizedSite(site) {
-    const isKa = state.lang === 'ka';
-    const primaryName = isKa ? (site.georgianName || site.name) : site.name;
-    const secondaryName = isKa
-      ? (site.georgianName ? site.name : '')
-      : (site.georgianName || '');
-
-    return {
-      primaryName,
-      secondaryName,
-      secondaryLang: isKa ? 'en' : 'ka',
-      era: isKa ? (site.eraKa || site.era || '') : (site.era || ''),
-      area: isKa
-        ? (site.areaKa || site.area || t('borjomiMunicipality'))
-        : (site.area || t('borjomiMunicipality')),
-      condition: getConditionLabel(site.condition),
-      summary: isKa ? (site.summaryKa || site.summary || '') : (site.summary || ''),
-      description: isKa
-        ? (site.descriptionKa || site.description || site.summaryKa || site.summary || t('noDescription'))
-        : (site.description || site.summary || t('noDescription')),
-      highlights: isKa
-        ? (Array.isArray(site.highlightsKa) && site.highlightsKa.length ? site.highlightsKa : (site.highlights || []))
-        : (site.highlights || []),
-      accessNotes: isKa ? (site.accessNotesKa || site.accessNotes || '') : (site.accessNotes || '')
-    };
-  }
-
-  function initLanguage() {
-    const saved = localStorage.getItem(LANG_KEY);
-    state.lang = saved === 'ka' ? 'ka' : 'en';
-    applyStaticTranslations();
-  }
-
-  function setLanguage(lang) {
-    const normalized = lang === 'ka' ? 'ka' : 'en';
-    if (state.lang === normalized) return;
-    state.lang = normalized;
-    localStorage.setItem(LANG_KEY, normalized);
-
-    applyStaticTranslations();
-    updateCuratorUI();
-    renderAll();
-
-    if (state.selectedId) {
-      const current = state.sites.find(s => s.id === state.selectedId);
-      if (current) renderDetailPanel(current);
-    }
-  }
-
-  function applyStaticTranslations() {
-    document.documentElement.lang = state.lang;
-    document.title = t('pageTitle');
-
-    dom.langBtns.forEach(btn => {
-      const active = btn.dataset.lang === state.lang;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-pressed', String(active));
-    });
-
-    document.querySelectorAll('[data-i18n]').forEach(el => {
-      const key = el.getAttribute('data-i18n');
-      if (key) el.textContent = t(key);
-    });
-
-    dom.searchInput.placeholder = t('searchPlaceholder');
-
-    if (dom.brandSubPrimary) {
-      dom.brandSubPrimary.classList.toggle('georgian-script', state.lang === 'en');
-      dom.brandSubPrimary.lang = state.lang === 'en' ? 'ka' : 'en';
-    }
-
-    updateCoordsReadout();
-  }
-
-  function updateCoordsReadout() {
-    const { lat, lng } = state.lastCursorLatLng;
-    dom.coordsReadout.textContent = `${formatCoords(lat, lng)} · ${t('borjomiGorge')}`;
-  }
-
-  /* --------------------------------------------------------------------------
-     Utilities: Escaping, Validation, Encoding, Toasts
-     -------------------------------------------------------------------------- */
-
-  function escapeHtml(str) {
-    return String(str ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
-
-  function sanitizeImageUrl(url) {
-    const trimmed = String(url ?? '').trim();
-    if (!trimmed) return '';
-    if (/^https?:\/\//i.test(trimmed) || /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(trimmed)) {
-      return trimmed;
-    }
-    return '';
-  }
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const catOf = (id) => CATEGORIES[id] || CATEGORIES.archaeological;
+  const catLabel = (id) => (state.lang === 'ka' ? catOf(id).georgian : catOf(id).label);
+  const catIconSvg = (id) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${catOf(id).icon}</svg>`;
+  const fmtCoords = (lat, lng) => `${Number(lat).toFixed(4)}° N, ${Number(lng).toFixed(4)}° E`;
+  const cleanImg = (u) => (/^(https?:\/\/|data:image\/(png|jpeg|jpg|webp|gif);base64,)/i.test(String(u || '').trim()) ? String(u).trim() : '');
 
   function utf8ToBase64(str) {
     const bytes = new TextEncoder().encode(str);
-    let binary = '';
-    const chunkSize = 0x8000;
-    for (let i = 0; i < bytes.length; i += chunkSize) {
-      binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
-    }
-    return btoa(binary);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
   }
 
-  function generateId(name) {
-    const slug = String(name || 'site')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/(^-|-$)/g, '')
-      .slice(0, 32);
-    return `${slug || 'heritage'}-${Date.now().toString(36)}`;
+  function showToast(msg, isError = false) {
+    const el = document.createElement('div');
+    el.className = `toast${isError ? ' toast-error' : ''}`;
+    el.textContent = msg;
+    $('toast-region').appendChild(el);
+    setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .25s'; setTimeout(() => el.remove(), 260); }, 3500);
   }
 
-  function formatCoords(lat, lng) {
-    return `${Number(lat).toFixed(4)}° N, ${Number(lng).toFixed(4)}° E`;
-  }
-
-  function showToast(message, isError = false) {
-    const toast = document.createElement('div');
-    toast.className = `toast${isError ? ' toast-error' : ''}`;
-    toast.textContent = message;
-    dom.toastRegion.appendChild(toast);
-    setTimeout(() => {
-      toast.style.opacity = '0';
-      toast.style.transition = 'opacity 0.25s ease';
-      setTimeout(() => toast.remove(), 260);
-    }, 3600);
-  }
-
-  function isValidSiteObject(obj) {
-    return (
-      obj &&
-      typeof obj === 'object' &&
-      typeof obj.name === 'string' &&
-      obj.name.trim().length > 0 &&
-      Number.isFinite(Number(obj.lat)) &&
-      Number.isFinite(Number(obj.lng))
-    );
-  }
-
-  function normalizeSite(item) {
-    const out = {
-      id: String(item.id || generateId(item.name)).trim(),
-      name: String(item.name).trim(),
-      georgianName: String(item.georgianName || '').trim(),
-      category: CATEGORIES[item.category] ? item.category : 'archaeological',
-      era: String(item.era || 'Historical').trim(),
-      eraKa: String(item.eraKa || '').trim(),
-      periodBucket: item.periodBucket || 'other',
-      condition: String(item.condition || 'Preserved Structure').trim(),
-      area: String(item.area || 'Borjomi Municipality').trim(),
-      areaKa: String(item.areaKa || '').trim(),
-      lat: Number(Number(item.lat).toFixed(5)),
-      lng: Number(Number(item.lng).toFixed(5)),
-      summary: String(item.summary || '').trim(),
-      summaryKa: String(item.summaryKa || '').trim(),
-      description: String(item.description || item.summary || '').trim(),
-      descriptionKa: String(item.descriptionKa || '').trim(),
-      highlights: Array.isArray(item.highlights)
-        ? item.highlights.map(h => String(h).trim()).filter(Boolean)
-        : [],
-      highlightsKa: Array.isArray(item.highlightsKa)
-        ? item.highlightsKa.map(h => String(h).trim()).filter(Boolean)
-        : [],
-      accessNotes: String(item.accessNotes || '').trim(),
-      accessNotesKa: String(item.accessNotesKa || '').trim(),
-      imageUrl: sanitizeImageUrl(item.imageUrl)
+  function localized(site) {
+    const ka = state.lang === 'ka';
+    return {
+      title: ka ? (site.georgianName || site.name) : site.name,
+      sub: ka ? (site.georgianName ? site.name : '') : (site.georgianName || ''),
+      subLang: ka ? 'en' : 'ka',
+      era: ka ? (site.eraKa || site.era || '') : (site.era || ''),
+      area: ka ? (site.areaKa || site.area || t('borjomiMunicipality')) : (site.area || t('borjomiMunicipality')),
+      condition: (I18N[state.lang].conditions || {})[site.condition] || site.condition || '',
+      summary: ka ? (site.summaryKa || site.summary || '') : (site.summary || ''),
+      description: ka ? (site.descriptionKa || site.description || site.summaryKa || site.summary || t('noDescription')) : (site.description || site.summary || t('noDescription')),
+      highlights: ka && site.highlightsKa?.length ? site.highlightsKa : (site.highlights || []),
+      accessNotes: ka ? (site.accessNotesKa || site.accessNotes || '') : (site.accessNotes || '')
     };
-    return out;
   }
 
-  function cloneSites(list) {
-    return list.map(s => ({
-      ...s,
-      highlights: Array.isArray(s.highlights) ? [...s.highlights] : [],
-      highlightsKa: Array.isArray(s.highlightsKa) ? [...s.highlightsKa] : []
-    }));
-  }
+  /* --- Language & Theme --- */
 
-  function computeHasPendingChanges() {
-    return JSON.stringify(state.sites) !== JSON.stringify(state.publishedSites);
-  }
-
-  /* --------------------------------------------------------------------------
-     Loading Public Registry (sites.json with offline fallback)
-     -------------------------------------------------------------------------- */
-
-  async function loadPublishedSites() {
-    if (location.protocol !== 'file:') {
-      try {
-        const res = await fetch(`./${SITES_PATH}?v=${Date.now()}`, { cache: 'no-store' });
-        if (res.ok) {
-          const data = await res.json();
-          const list = Array.isArray(data) ? data : data.sites;
-          if (Array.isArray(list) && list.length > 0) {
-            return list.filter(isValidSiteObject).map(normalizeSite);
-          }
-        }
-      } catch (err) {
-        console.warn('Could not fetch sites.json, using embedded defaults:', err);
-      }
-    }
-    return DEFAULT_SITES.map(normalizeSite);
-  }
-
-  /* --------------------------------------------------------------------------
-     Curator Authentication & Direct GitHub Publishing
-     -------------------------------------------------------------------------- */
-
-  function getSavedToken() {
-    return sessionStorage.getItem(TOKEN_SESSION_KEY) || localStorage.getItem(TOKEN_LOCAL_KEY) || '';
-  }
-
-  function clearSavedTokens() {
-    sessionStorage.removeItem(TOKEN_SESSION_KEY);
-    localStorage.removeItem(TOKEN_LOCAL_KEY);
-  }
-
-  function saveCuratorDraft() {
-    if (!state.isCurator) return;
-    state.hasPendingChanges = computeHasPendingChanges();
-    try {
-      if (state.hasPendingChanges) {
-        localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(state.sites));
-      } else {
-        localStorage.removeItem(DRAFT_STORAGE_KEY);
-      }
-    } catch {
-      showToast('Browser draft storage full — publish your changes to GitHub now.', true);
-    }
-    updateCuratorUI();
-  }
-
-  function restoreCuratorDraftIfPresent() {
-    try {
-      const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        state.sites = parsed.filter(isValidSiteObject).map(normalizeSite);
-        state.hasPendingChanges = computeHasPendingChanges();
-      }
-    } catch {
-      localStorage.removeItem(DRAFT_STORAGE_KEY);
-    }
-  }
-
-  async function verifyGitHubToken(token) {
-    const headers = {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/vnd.github+json',
-      'X-GitHub-Api-Version': '2022-11-28'
-    };
-
-    const repoRes = await fetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}`, { headers });
-    if (repoRes.status === 401) {
-      throw new Error('Invalid or expired GitHub token.');
-    }
-    if (!repoRes.ok) {
-      throw new Error(`Could not verify access to ${GITHUB_OWNER}/${GITHUB_REPO} (HTTP ${repoRes.status}).`);
-    }
-
-    const repoData = await repoRes.json();
-    if (!repoData.permissions || !repoData.permissions.push) {
-      throw new Error(`This token does not have write (Contents: Read & write) permission to ${GITHUB_OWNER}/${GITHUB_REPO}.`);
-    }
-
-    let username = GITHUB_OWNER;
-    try {
-      const userRes = await fetch('https://api.github.com/user', { headers });
-      if (userRes.ok) {
-        const userData = await userRes.json();
-        if (userData && userData.login) username = userData.login;
-      }
-    } catch {
-      // Fine-grained tokens without user read scope still work for repo contents
-    }
-
-    return { username };
-  }
-
-  function unlockCurator({ mode, username, token = '' }) {
-    state.isCurator = true;
-    state.curatorModeType = mode;
-    state.curatorUser = username;
-    state.curatorToken = token;
-
-    document.body.classList.add('is-curator');
-    restoreCuratorDraftIfPresent();
-    updateCuratorUI();
-    renderAll();
-
-    if (state.selectedId) {
-      const current = state.sites.find(s => s.id === state.selectedId);
-      if (current) renderDetailPanel(current);
-    }
-    if (map) {
-      setTimeout(() => map.invalidateSize(), 60);
-    }
-  }
-
-  function signOutCurator() {
-    if (state.hasPendingChanges) {
-      const proceed = window.confirm('You have unpublished changes in your curator draft. Sign out anyway? (Your draft stays saved locally until published or discarded.)');
-      if (!proceed) return;
-    }
-
-    clearSavedTokens();
-    setDropPinMode(false, false);
-
-    state.isCurator = false;
-    state.curatorModeType = null;
-    state.curatorUser = '';
-    state.curatorToken = '';
-    state.sites = cloneSites(state.publishedSites);
-    state.hasPendingChanges = false;
-
-    document.body.classList.remove('is-curator');
-    updateCuratorUI();
-    renderAll();
-
-    if (state.selectedId) {
-      const current = state.sites.find(s => s.id === state.selectedId);
-      if (current) renderDetailPanel(current);
-      else closeDetailPanel();
-    }
-    if (map) {
-      setTimeout(() => map.invalidateSize(), 60);
-    }
-    showToast(state.lang === 'ka' ? 'კურატორის რეჟიმი დახურულია.' : 'Signed out of Curator Mode.');
-  }
-
-  function updateCuratorUI() {
-    if (!state.isCurator) {
-      dom.curatorBtnLabel.textContent = t('curatorBtn');
-      dom.curatorAuthBtn.title = t('curatorDialogTitle');
-      dom.unsavedCountBadge.classList.add('hidden');
-      return;
-    }
-
-    const isLocalPreview = state.curatorModeType === 'local-preview';
-    dom.curatorBtnLabel.textContent = isLocalPreview ? t('curatorLocal') : `@${state.curatorUser}`;
-    dom.curatorAuthBtn.title = t('curatorModeTitle');
-    dom.curatorIdentity.textContent = isLocalPreview
-      ? t('curatorLocalTitle')
-      : `${t('curatorBtn')} (@${state.curatorUser})`;
-
-    dom.curatorBar.classList.toggle('has-changes', state.hasPendingChanges);
-    dom.discardDraftBtn.classList.toggle('hidden', !state.hasPendingChanges || state.isPublishing);
-    dom.unsavedCountBadge.classList.toggle('hidden', !state.hasPendingChanges);
-
-    if (state.isPublishing) {
-      dom.curatorDirtyStatus.textContent = t('curatorStatusPublishing');
-      dom.publishLiveBtn.disabled = true;
-      dom.publishBtnLabel.textContent = t('publishing');
-    } else if (state.hasPendingChanges) {
-      dom.curatorDirtyStatus.textContent = isLocalPreview
-        ? t('curatorStatusLocalDirty')
-        : t('curatorStatusDirty');
-      dom.publishLiveBtn.disabled = false;
-      dom.publishBtnLabel.textContent = isLocalPreview ? t('downloadSitesJson') : t('publishLive');
-    } else {
-      dom.curatorDirtyStatus.textContent = isLocalPreview
-        ? t('curatorStatusLocalClean')
-        : t('curatorStatusLive');
-      dom.publishLiveBtn.disabled = true;
-      dom.publishBtnLabel.textContent = t('published');
-    }
-  }
-
-  async function publishToGitHub() {
-    if (!state.isCurator || state.isPublishing) return;
-
-    if (state.curatorModeType === 'local-preview') {
-      exportJson();
-      return;
-    }
-    if (!state.curatorToken) {
-      showToast('Please sign in with your GitHub Curator Token first.', true);
-      return;
-    }
-
-    state.isPublishing = true;
-    updateCuratorUI();
-
-    const apiUrl = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${SITES_PATH}`;
-    const headers = {
-      Authorization: `Bearer ${state.curatorToken}`,
-      Accept: 'application/vnd.github+json',
-      'X-GitHub-Api-Version': '2022-11-28',
-      'Content-Type': 'application/json'
-    };
-
-    try {
-      let currentSha = undefined;
-      const getRes = await fetch(`${apiUrl}?ref=${GITHUB_BRANCH}&t=${Date.now()}`, { headers, cache: 'no-store' });
-      if (getRes.ok) {
-        const fileMeta = await getRes.json();
-        currentSha = fileMeta.sha;
-      } else if (getRes.status !== 404) {
-        throw new Error(`Could not read ${SITES_PATH} on GitHub (HTTP ${getRes.status}).`);
-      }
-
-      const cleanSites = state.sites.map(normalizeSite);
-      const jsonContent = JSON.stringify(cleanSites, null, 2) + '\n';
-      const payload = {
-        message: `Update Borjomi heritage sites (${cleanSites.length} monuments)`,
-        content: utf8ToBase64(jsonContent),
-        branch: GITHUB_BRANCH
-      };
-      if (currentSha) payload.sha = currentSha;
-
-      const putRes = await fetch(apiUrl, {
-        method: 'PUT',
-        headers,
-        body: JSON.stringify(payload)
-      });
-
-      if (!putRes.ok) {
-        const errData = await putRes.json().catch(() => ({}));
-        throw new Error(errData.message || `GitHub rejected the publish (HTTP ${putRes.status}).`);
-      }
-
-      state.publishedSites = cloneSites(cleanSites);
-      state.sites = cloneSites(cleanSites);
-      state.hasPendingChanges = false;
-      localStorage.removeItem(DRAFT_STORAGE_KEY);
-      showToast(state.lang === 'ka'
-        ? 'გამოქვეყნებულია! საიტი ყველასთვის განახლდება ~30–60 წამში.'
-        : 'Published live! GitHub Pages updates for everyone in ~30–60 seconds.');
-    } catch (err) {
-      console.error('Publish failed:', err);
-      showToast(err.message || 'Publish failed. Check your Curator token.', true);
-    } finally {
-      state.isPublishing = false;
-      updateCuratorUI();
-      renderAll();
-    }
-  }
-
-  function discardCuratorDraft() {
-    if (!state.isCurator || !state.hasPendingChanges) return;
-    const ok = window.confirm('Discard all unpublished changes and revert to the live published map?');
-    if (!ok) return;
-
-    state.sites = cloneSites(state.publishedSites);
-    state.hasPendingChanges = false;
-    localStorage.removeItem(DRAFT_STORAGE_KEY);
-    updateCuratorUI();
-    renderAll();
-
-    if (state.selectedId) {
-      const stillThere = state.sites.find(s => s.id === state.selectedId);
-      if (stillThere) renderDetailPanel(stillThere);
-      else closeDetailPanel();
-    }
-    showToast(state.lang === 'ka' ? 'ცვლილებები გაუქმდა.' : 'Reverted to live published heritage sites.');
-  }
-
-  async function tryAutoRestoreCuratorSession() {
-    const saved = getSavedToken();
-    if (!saved) return;
-    try {
-      const { username } = await verifyGitHubToken(saved);
-      unlockCurator({ mode: 'github', username, token: saved });
-    } catch {
-      clearSavedTokens();
-    }
-  }
-
-  /* --------------------------------------------------------------------------
-     Theme Management
-     -------------------------------------------------------------------------- */
-
-  function initTheme() {
-    const saved = localStorage.getItem(THEME_KEY);
-    const theme = saved === 'dark' ? 'dark' : 'light';
-    document.documentElement.setAttribute('data-theme', theme);
-  }
-
-  function toggleTheme() {
-    const current = document.documentElement.getAttribute('data-theme');
-    const next = current === 'dark' ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', next);
-    localStorage.setItem(THEME_KEY, next);
-    updateTileDarkenClass();
-  }
-
-  function updateTileDarkenClass() {
-    const def = BASEMAPS[state.basemap];
-    dom.mapEl.classList.toggle('darken-tiles', Boolean(def && def.darkenInDarkMode));
-  }
-
-  /* --------------------------------------------------------------------------
-     Map Initialization & Custom Pins
-     -------------------------------------------------------------------------- */
-
-  function initMap() {
-    if (typeof L === 'undefined') {
-      dom.mapEl.innerHTML = `<div class="empty-state"><h3>Map Library Unavailable</h3><p>Leaflet could not load. Please check your internet connection and reload.</p></div>`;
-      return;
-    }
-
-    map = L.map('map', {
-      center: BORJOMI_CENTER,
-      zoom: BORJOMI_ZOOM,
-      zoomControl: false,
-      minZoom: 8,
-      maxZoom: 18
+  function applyLanguage() {
+    document.documentElement.lang = state.lang;
+    document.title = t('pageTitle');
+    document.querySelectorAll('.lang-btn').forEach((b) => {
+      const on = b.dataset.lang === state.lang;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', String(on));
     });
+    document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+    $('search-input').placeholder = t('searchPlaceholder');
+    const sub = $('brand-sub-primary');
+    sub.classList.toggle('georgian-script', state.lang === 'en');
+    sub.lang = state.lang === 'en' ? 'ka' : 'en';
+    $('coords-readout').textContent = `${fmtCoords(state.cursor.lat, state.cursor.lng)} · ${t('borjomiGorge')}`;
+  }
 
-    L.control.zoom({ position: 'topleft' }).addTo(map);
-    setBasemap('topo');
-
-    map.on('mousemove', (e) => {
-      state.lastCursorLatLng = { lat: e.latlng.lat, lng: e.latlng.lng };
-      updateCoordsReadout();
-    });
-
-    map.on('click', (e) => {
-      if (!state.isCurator || !state.dropPinMode) return;
-      handleMapPinPick(e.latlng.lat, e.latlng.lng);
-    });
+  function setLanguage(lang) {
+    state.lang = lang === 'ka' ? 'ka' : 'en';
+    localStorage.setItem('borjomi_atlas_lang', state.lang);
+    applyLanguage();
+    updateCuratorBar();
+    renderAll();
+    if (state.selectedId) {
+      const s = state.sites.find((x) => x.id === state.selectedId);
+      if (s) renderDetail(s);
+    }
   }
 
   function setBasemap(key) {
     if (!map || !BASEMAPS[key]) return;
     state.basemap = key;
-    if (activeTileLayer) {
-      map.removeLayer(activeTileLayer);
-    }
+    if (tileLayer) map.removeLayer(tileLayer);
     const def = BASEMAPS[key];
-    activeTileLayer = L.tileLayer(def.url, {
-      attribution: def.attribution,
-      maxZoom: def.maxZoom
-    }).addTo(map);
-
-    dom.basemapBtns.forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.basemap === key);
-    });
-    updateTileDarkenClass();
+    tileLayer = L.tileLayer(def.url, { attribution: def.attr, maxZoom: def.maxZoom }).addTo(map);
+    document.querySelectorAll('.basemap-btn').forEach((b) => b.classList.toggle('active', b.dataset.basemap === key));
+    $('map').classList.toggle('darken-tiles', def.dark);
   }
 
-  function createPinIcon(site, isSelected) {
-    const cat = getCategory(site.category);
-    const innerIconPaths = cat.iconSvg
-      .replace(/^<svg[^>]*>/i, '')
-      .replace(/<\/svg>\s*$/i, '');
+  /* --- Map & Rendering --- */
 
-    const html = `
-      <div class="heritage-pin${isSelected ? ' is-selected' : ''}" style="--pin-color: ${cat.color}">
-        <svg class="heritage-pin-shape" width="36" height="44" viewBox="0 0 36 44" fill="none" aria-hidden="true">
-          <path d="M18 42.5C18 42.5 33 27.6 33 16.8C33 8.5 26.3 2 18 2C9.7 2 3 8.5 3 16.8C3 27.6 18 42.5 18 42.5Z"
-                fill="${cat.color}" stroke="#ffffff" stroke-width="2.4"/>
-          <circle cx="18" cy="16.5" r="11.4" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
-          <svg x="9.5" y="8" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-            ${innerIconPaths}
-          </svg>
-        </svg>
-      </div>
-    `;
-
+  function makePin(site, selected) {
+    const cat = catOf(site.category);
     return L.divIcon({
       className: 'heritage-marker-wrapper',
-      html,
       iconSize: [38, 46],
       iconAnchor: [19, 44],
-      tooltipAnchor: [0, -40]
+      tooltipAnchor: [0, -40],
+      html: `<div class="heritage-pin${selected ? ' is-selected' : ''}" style="--pin-color:${cat.color}">
+        <svg class="heritage-pin-shape" width="36" height="44" viewBox="0 0 36 44" fill="none" aria-hidden="true">
+          <path d="M18 42.5C18 42.5 33 27.6 33 16.8C33 8.5 26.3 2 18 2C9.7 2 3 8.5 3 16.8C3 27.6 18 42.5 18 42.5Z" fill="${cat.color}" stroke="#ffffff" stroke-width="2.4"/>
+          <circle cx="18" cy="16.5" r="11.4" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
+          <svg x="9.5" y="8" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${cat.icon}</svg>
+        </svg>
+      </div>`
     });
   }
 
-  function renderMarkers(filteredSites) {
-    if (!map) return;
-
-    markersById.forEach(marker => map.removeLayer(marker));
-    markersById.clear();
-
-    filteredSites.forEach(site => {
-      const isSelected = site.id === state.selectedId;
-      const loc = getLocalizedSite(site);
-      const marker = L.marker([site.lat, site.lng], {
-        icon: createPinIcon(site, isSelected),
-        zIndexOffset: isSelected ? 800 : 0,
-        title: loc.primaryName
-      });
-
-      const tooltipHtml = `
-        <div>${escapeHtml(loc.primaryName)}</div>
-        <div style="font-size:0.7rem;opacity:0.72;font-weight:500;">${escapeHtml(loc.era || getCategoryLabel(site.category))}</div>
-      `;
-
-      marker.bindTooltip(tooltipHtml, {
-        direction: 'top',
-        className: 'atlas-tooltip',
-        opacity: 0.96
-      });
-
-      marker.on('click', () => {
-        if (state.dropPinMode) return;
-        selectSite(site.id, true);
-      });
-
-      marker.addTo(map);
-      markersById.set(site.id, marker);
-    });
-  }
-
-  function fitMapToSites(sites) {
-    if (!map) return;
-    if (!sites || sites.length === 0) {
-      map.flyTo(BORJOMI_CENTER, BORJOMI_ZOOM, { duration: 0.7 });
-      return;
-    }
-    if (sites.length === 1) {
-      map.flyTo([sites[0].lat, sites[0].lng], 14, { duration: 0.7 });
-      return;
-    }
-    const bounds = L.latLngBounds(sites.map(s => [s.lat, s.lng]));
-    map.fitBounds(bounds, { padding: [56, 56], maxZoom: 14 });
-  }
-
-  /* --------------------------------------------------------------------------
-     Filtering & Rendering Catalog
-     -------------------------------------------------------------------------- */
-
-  function getFilteredSites() {
+  function getFiltered() {
     const q = state.searchQuery.trim().toLowerCase();
-    return state.sites.filter(site => {
-      if (state.activeCategories.size > 0 && !state.activeCategories.has(site.category)) {
-        return false;
-      }
-      if (state.eraFilter !== 'all' && (site.periodBucket || 'other') !== state.eraFilter) {
-        return false;
-      }
-      if (q) {
-        const cat = getCategory(site.category);
-        const haystack = [
-          site.name,
-          site.georgianName,
-          site.area,
-          site.areaKa,
-          site.era,
-          site.eraKa,
-          site.condition,
-          getConditionLabel(site.condition),
-          site.summary,
-          site.summaryKa,
-          site.description,
-          site.descriptionKa,
-          cat.label,
-          cat.georgian,
-          ...(site.highlights || []),
-          ...(site.highlightsKa || [])
-        ].join(' ').toLowerCase();
-        if (!haystack.includes(q)) return false;
-      }
-      return true;
+    return state.sites.filter((s) => {
+      if (state.activeCategories.size && !state.activeCategories.has(s.category)) return false;
+      if (state.eraFilter !== 'all' && (s.periodBucket || 'other') !== state.eraFilter) return false;
+      if (!q) return true;
+      const cat = catOf(s.category);
+      return [
+        s.name, s.georgianName, s.area, s.areaKa, s.era, s.eraKa, s.condition,
+        s.summary, s.summaryKa, s.description, s.descriptionKa, cat.label, cat.georgian,
+        ...(s.highlights || []), ...(s.highlightsKa || [])
+      ].join(' ').toLowerCase().includes(q);
     });
   }
 
-  function renderCategoryChips() {
-    const counts = {};
-    Object.keys(CATEGORIES).forEach(k => { counts[k] = 0; });
-    state.sites.forEach(s => {
-      const k = CATEGORIES[s.category] ? s.category : 'archaeological';
-      counts[k] = (counts[k] || 0) + 1;
-    });
+  function fitSites(list) {
+    if (!map) return;
+    if (!list.length) return map.flyTo(BORJOMI_CENTER, BORJOMI_ZOOM, { duration: 0.7 });
+    if (list.length === 1) return map.flyTo([list[0].lat, list[0].lng], 14, { duration: 0.7 });
+    map.fitBounds(L.latLngBounds(list.map((s) => [s.lat, s.lng])), { padding: [56, 56], maxZoom: 14 });
+  }
 
-    dom.categoryChips.innerHTML = '';
-    Object.values(CATEGORIES).forEach(cat => {
+  function renderAll() {
+    const filtered = getFiltered();
+
+    // Category chips
+    const counts = {};
+    state.sites.forEach((s) => { const k = CATEGORIES[s.category] ? s.category : 'archaeological'; counts[k] = (counts[k] || 0) + 1; });
+    const chipsEl = $('category-chips');
+    chipsEl.innerHTML = '';
+    Object.values(CATEGORIES).forEach((cat) => {
+      const on = state.activeCategories.has(cat.id);
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `category-chip${state.activeCategories.has(cat.id) ? ' active' : ''}`;
+      btn.className = `category-chip${on ? ' active' : ''}`;
       btn.style.setProperty('--chip-color', cat.color);
-      btn.setAttribute('aria-pressed', String(state.activeCategories.has(cat.id)));
-      btn.innerHTML = `
-        <span class="chip-dot" aria-hidden="true"></span>
-        <span>${escapeHtml(getCategoryLabel(cat.id))}</span>
-        <span class="chip-count">${counts[cat.id] || 0}</span>
-      `;
-      btn.addEventListener('click', () => {
-        if (state.activeCategories.has(cat.id)) {
-          state.activeCategories.delete(cat.id);
-        } else {
-          state.activeCategories.add(cat.id);
-        }
-        renderAll();
-      });
-      dom.categoryChips.appendChild(btn);
+      btn.setAttribute('aria-pressed', String(on));
+      btn.innerHTML = `<span class="chip-dot" aria-hidden="true"></span><span>${esc(catLabel(cat.id))}</span><span class="chip-count">${counts[cat.id] || 0}</span>`;
+      btn.onclick = () => { on ? state.activeCategories.delete(cat.id) : state.activeCategories.add(cat.id); renderAll(); };
+      chipsEl.appendChild(btn);
     });
-  }
 
-  function renderSiteList(filteredSites) {
-    const hasFilters = Boolean(
-      state.searchQuery.trim() ||
-      state.activeCategories.size > 0 ||
-      state.eraFilter !== 'all'
-    );
-    dom.resetFiltersBtn.classList.toggle('hidden', !hasFilters);
-    dom.clearSearchBtn.classList.toggle('hidden', !state.searchQuery);
+    // List & counters
+    const hasFilter = Boolean(state.searchQuery.trim() || state.activeCategories.size || state.eraFilter !== 'all');
+    $('reset-filters-btn').classList.toggle('hidden', !hasFilter);
+    $('clear-search-btn').classList.toggle('hidden', !state.searchQuery);
+    $('site-count-label').textContent = filtered.length === state.sites.length
+      ? t('showingAll', state.sites.length)
+      : t('showingFiltered', filtered.length, state.sites.length);
 
-    const total = state.sites.length;
-    const shown = filteredSites.length;
-    dom.siteCountLabel.textContent = shown === total
-      ? t('showingAll', total)
-      : t('showingFiltered', shown, total);
-
-    dom.siteList.innerHTML = '';
-
-    if (filteredSites.length === 0) {
+    const listEl = $('site-list');
+    listEl.innerHTML = '';
+    if (!filtered.length) {
       const empty = document.createElement('div');
       empty.className = 'empty-state';
-      empty.innerHTML = `
-        <h3>${escapeHtml(t('noResultsTitle'))}</h3>
-        <p>${escapeHtml(state.isCurator ? t('noResultsCurator') : t('noResultsPublic'))}</p>
-      `;
-      const actionBtn = document.createElement('button');
-      actionBtn.type = 'button';
-      actionBtn.className = state.isCurator ? 'btn btn-primary' : 'btn btn-secondary';
-      actionBtn.textContent = state.isCurator ? t('addSiteShort') : t('resetFiltersBtn');
-      actionBtn.addEventListener('click', () => {
-        if (state.isCurator) openSiteDialog();
-        else resetFilters();
+      empty.innerHTML = `<h3>${esc(t('noResultsTitle'))}</h3><p>${esc(state.isCurator ? t('noResultsCurator') : t('noResultsPublic'))}</p>`;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = state.isCurator ? 'btn btn-primary' : 'btn btn-secondary';
+      btn.textContent = state.isCurator ? t('addSiteShort') : t('resetFiltersBtn');
+      btn.onclick = () => (state.isCurator ? openSiteDialog() : resetFilters());
+      empty.appendChild(btn);
+      listEl.appendChild(empty);
+    } else {
+      filtered.forEach((site) => {
+        const cat = catOf(site.category);
+        const loc = localized(site);
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.role = 'listitem';
+        card.className = `site-card${site.id === state.selectedId ? ' selected' : ''}`;
+        card.style.setProperty('--cat-color', cat.color);
+        card.dataset.siteId = site.id;
+        card.innerHTML = `
+          <div class="site-card-top">
+            <span class="site-card-cat">${catIconSvg(site.category)}<span>${esc(catLabel(site.category))}</span></span>
+            ${loc.era ? `<span class="site-card-era">${esc(loc.era)}</span>` : ''}
+          </div>
+          <h3 class="site-card-title">${esc(loc.title)}</h3>
+          ${loc.sub ? `<div class="site-card-ka" lang="${loc.subLang}">${esc(loc.sub)}</div>` : ''}
+          <p class="site-card-summary">${esc(loc.summary || loc.description)}</p>
+          <div class="site-card-footer"><span>${esc(loc.area)}</span><span>${esc(loc.condition)}</span></div>`;
+        card.onclick = () => { selectSite(site.id, true); $('atlas-sidebar').classList.remove('open'); };
+        listEl.appendChild(card);
       });
-      empty.appendChild(actionBtn);
-      dom.siteList.appendChild(empty);
-      return;
     }
 
-    filteredSites.forEach(site => {
-      const cat = getCategory(site.category);
-      const loc = getLocalizedSite(site);
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.role = 'listitem';
-      card.className = `site-card${site.id === state.selectedId ? ' selected' : ''}`;
-      card.style.setProperty('--cat-color', cat.color);
-      card.dataset.siteId = site.id;
-
-      card.innerHTML = `
-        <div class="site-card-top">
-          <span class="site-card-cat">${cat.iconSvg}<span>${escapeHtml(getCategoryLabel(site.category))}</span></span>
-          ${loc.era ? `<span class="site-card-era">${escapeHtml(loc.era)}</span>` : ''}
-        </div>
-        <h3 class="site-card-title">${escapeHtml(loc.primaryName)}</h3>
-        ${loc.secondaryName ? `<div class="site-card-ka" lang="${loc.secondaryLang}">${escapeHtml(loc.secondaryName)}</div>` : ''}
-        <p class="site-card-summary">${escapeHtml(loc.summary || loc.description)}</p>
-        <div class="site-card-footer">
-          <span>${escapeHtml(loc.area)}</span>
-          <span>${escapeHtml(loc.condition)}</span>
-        </div>
-      `;
-
-      card.addEventListener('click', () => {
-        selectSite(site.id, true);
-        closeMobileSidebar();
-      });
-
-      dom.siteList.appendChild(card);
+    // Map markers
+    if (!map) return;
+    markers.forEach((m) => map.removeLayer(m));
+    markers.clear();
+    filtered.forEach((site) => {
+      const loc = localized(site);
+      const selected = site.id === state.selectedId;
+      const m = L.marker([site.lat, site.lng], { icon: makePin(site, selected), zIndexOffset: selected ? 800 : 0, title: loc.title })
+        .bindTooltip(`<div>${esc(loc.title)}</div><div style="font-size:.7rem;opacity:.72;font-weight:500">${esc(loc.era || catLabel(site.category))}</div>`, { direction: 'top', className: 'atlas-tooltip', opacity: 0.96 })
+        .on('click', () => { if (!state.dropPinMode) selectSite(site.id, true); })
+        .addTo(map);
+      markers.set(site.id, m);
     });
   }
 
@@ -992,781 +431,532 @@
     state.searchQuery = '';
     state.activeCategories.clear();
     state.eraFilter = 'all';
-    dom.searchInput.value = '';
-    dom.eraFilter.value = 'all';
+    $('search-input').value = '';
+    $('era-filter').value = 'all';
     renderAll();
   }
 
-  function renderAll() {
-    const filtered = getFilteredSites();
-    renderCategoryChips();
-    renderSiteList(filtered);
-    renderMarkers(filtered);
-  }
-
-  /* --------------------------------------------------------------------------
-     Site Selection & Detail Drawer
-     -------------------------------------------------------------------------- */
-
-  function selectSite(siteId, panToSite = false) {
-    const site = state.sites.find(s => s.id === siteId);
-    if (!site) {
-      closeDetailPanel();
-      return;
-    }
-
-    state.selectedId = siteId;
+  function selectSite(id, pan) {
+    const site = state.sites.find((s) => s.id === id);
+    if (!site) return closeDetail();
+    state.selectedId = id;
     renderAll();
-    renderDetailPanel(site);
-
-    if (panToSite && map) {
-      const targetZoom = Math.max(map.getZoom(), 13);
-      if (window.innerWidth > 960 && !dom.detailPanel.classList.contains('hidden')) {
-        const panelWidth = dom.detailPanel.getBoundingClientRect().width || 360;
-        const point = map.project([site.lat, site.lng], targetZoom);
-        const offsetPoint = L.point(point.x + panelWidth / 2, point.y);
-        const offsetLatLng = map.unproject(offsetPoint, targetZoom);
-        map.flyTo(offsetLatLng, targetZoom, { duration: 0.65 });
+    renderDetail(site);
+    if (pan && map) {
+      const z = Math.max(map.getZoom(), 13);
+      if (window.innerWidth > 960 && !$('detail-panel').classList.contains('hidden')) {
+        const w = $('detail-panel').getBoundingClientRect().width || 360;
+        const pt = map.project([site.lat, site.lng], z);
+        map.flyTo(map.unproject(L.point(pt.x + w / 2, pt.y), z), z, { duration: 0.65 });
       } else {
-        map.flyTo([site.lat, site.lng], targetZoom, { duration: 0.65 });
+        map.flyTo([site.lat, site.lng], z, { duration: 0.65 });
       }
     }
-
-    const activeCard = dom.siteList.querySelector(`[data-site-id="${CSS.escape(siteId)}"]`);
-    if (activeCard) {
-      activeCard.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    }
+    const card = $('site-list').querySelector(`[data-site-id="${CSS.escape(id)}"]`);
+    if (card) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
-  function renderDetailPanel(site) {
-    const cat = getCategory(site.category);
-    const loc = getLocalizedSite(site);
-    const safeImg = sanitizeImageUrl(site.imageUrl);
-    const gmapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${site.lat},${site.lng}`)}`;
-    const highlights = Array.isArray(loc.highlights) ? loc.highlights.filter(Boolean) : [];
-    const altCatLang = state.lang === 'ka' ? 'en' : 'ka';
+  function renderDetail(site) {
+    const cat = catOf(site.category);
+    const loc = localized(site);
+    const img = cleanImg(site.imageUrl);
+    const altLang = state.lang === 'ka' ? 'en' : 'ka';
+    const altCat = state.lang === 'ka' ? cat.label : cat.georgian;
+    const gmaps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${site.lat},${site.lng}`)}`;
 
-    const heroMarkup = safeImg
-      ? `
-        <div class="detail-hero has-photo" style="--hero-color: ${cat.color}">
-          <img class="detail-hero-photo" src="${escapeHtml(safeImg)}" alt="${escapeHtml(loc.primaryName)}">
+    const hero = img
+      ? `<div class="detail-hero has-photo" style="--hero-color:${cat.color}">
+          <img class="detail-hero-photo" src="${esc(img)}" alt="${esc(loc.title)}">
           <div class="detail-hero-overlay">
-            <div class="detail-badge-row">
-              <span class="detail-cat-badge">${cat.iconSvg}<span>${escapeHtml(getCategoryLabel(site.category))}</span></span>
-            </div>
-            <h2>${escapeHtml(loc.primaryName)}</h2>
-            ${loc.secondaryName ? `<p class="detail-hero-ka" lang="${loc.secondaryLang}">${escapeHtml(loc.secondaryName)}</p>` : ''}
-          </div>
-        </div>
-      `
-      : `
-        <div class="detail-hero" style="--hero-color: ${cat.color}">
-          <svg class="detail-hero-pattern" viewBox="0 0 120 120" fill="none" aria-hidden="true">
-            <circle cx="60" cy="60" r="52" stroke="currentColor" stroke-width="2"/>
-            <circle cx="60" cy="60" r="38" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 4"/>
-            <path d="M60 14L72 48L106 60L72 72L60 106L48 72L14 60L48 48Z" fill="currentColor"/>
-          </svg>
-          <div class="detail-badge-row">
-            <span class="detail-cat-badge">${cat.iconSvg}<span>${escapeHtml(getCategoryLabel(site.category))}</span></span>
-          </div>
-          <h2>${escapeHtml(loc.primaryName)}</h2>
-          ${loc.secondaryName ? `<p class="detail-hero-ka" lang="${loc.secondaryLang}">${escapeHtml(loc.secondaryName)}</p>` : ''}
-        </div>
-      `;
+            <div class="detail-badge-row"><span class="detail-cat-badge">${catIconSvg(site.category)}<span>${esc(catLabel(site.category))}</span></span></div>
+            <h2>${esc(loc.title)}</h2>
+            ${loc.sub ? `<p class="detail-hero-ka" lang="${loc.subLang}">${esc(loc.sub)}</p>` : ''}
+          </div></div>`
+      : `<div class="detail-hero" style="--hero-color:${cat.color}">
+          <svg class="detail-hero-pattern" viewBox="0 0 120 120" fill="none" aria-hidden="true"><circle cx="60" cy="60" r="52" stroke="currentColor" stroke-width="2"/><circle cx="60" cy="60" r="38" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 4"/><path d="M60 14L72 48L106 60L72 72L60 106L48 72L14 60L48 48Z" fill="currentColor"/></svg>
+          <div class="detail-badge-row"><span class="detail-cat-badge">${catIconSvg(site.category)}<span>${esc(catLabel(site.category))}</span></span></div>
+          <h2>${esc(loc.title)}</h2>
+          ${loc.sub ? `<p class="detail-hero-ka" lang="${loc.subLang}">${esc(loc.sub)}</p>` : ''}
+        </div>`;
 
-    const curatorActionsMarkup = state.isCurator
-      ? `
-        <div class="detail-actions curator-only">
-          <button type="button" id="detail-edit-btn" class="btn btn-secondary">${escapeHtml(t('editDetails'))}</button>
-          <button type="button" id="detail-delete-btn" class="btn btn-danger-outline">${escapeHtml(t('deleteSite'))}</button>
-        </div>
-      `
-      : '';
-
-    dom.detailContent.innerHTML = `
-      ${heroMarkup}
+    $('detail-content').innerHTML = `${hero}
       <div class="detail-body">
         <div class="detail-meta-grid">
-          <div class="meta-tile">
-            <span class="meta-tile-label">${escapeHtml(t('metaEra'))}</span>
-            <span class="meta-tile-value">${escapeHtml(loc.era || '—')}</span>
-          </div>
-          <div class="meta-tile">
-            <span class="meta-tile-label">${escapeHtml(t('metaCondition'))}</span>
-            <span class="meta-tile-value">${escapeHtml(loc.condition || '—')}</span>
-          </div>
-          <div class="meta-tile">
-            <span class="meta-tile-label">${escapeHtml(t('metaLocation'))}</span>
-            <span class="meta-tile-value">${escapeHtml(loc.area)}</span>
-          </div>
-          <div class="meta-tile">
-            <span class="meta-tile-label">${escapeHtml(t('metaCategoryAlt'))}</span>
-            <span class="meta-tile-value${altCatLang === 'ka' ? ' georgian-script' : ''}" lang="${altCatLang}">${escapeHtml(getCategoryAltLabel(site.category))}</span>
-          </div>
+          <div class="meta-tile"><span class="meta-tile-label">${esc(t('metaEra'))}</span><span class="meta-tile-value">${esc(loc.era || '—')}</span></div>
+          <div class="meta-tile"><span class="meta-tile-label">${esc(t('metaCondition'))}</span><span class="meta-tile-value">${esc(loc.condition || '—')}</span></div>
+          <div class="meta-tile"><span class="meta-tile-label">${esc(t('metaLocation'))}</span><span class="meta-tile-value">${esc(loc.area)}</span></div>
+          <div class="meta-tile"><span class="meta-tile-label">${esc(t('metaCategoryAlt'))}</span><span class="meta-tile-value${altLang === 'ka' ? ' georgian-script' : ''}" lang="${altLang}">${esc(altCat)}</span></div>
         </div>
-
-        <div class="detail-section">
-          <h3>${escapeHtml(t('detailOverview'))}</h3>
-          <p class="detail-narrative">${escapeHtml(loc.description)}</p>
-        </div>
-
-        ${highlights.length > 0 ? `
-          <div class="detail-section">
-            <h3>${escapeHtml(t('detailHighlights'))}</h3>
-            <ul class="highlights-list">
-              ${highlights.map(h => `<li>${escapeHtml(h)}</li>`).join('')}
-            </ul>
-          </div>
-        ` : ''}
-
-        ${loc.accessNotes ? `
-          <div class="detail-section">
-            <h3>${escapeHtml(t('detailAccess'))}</h3>
-            <div class="access-box">${escapeHtml(loc.accessNotes)}</div>
-          </div>
-        ` : ''}
-
+        <div class="detail-section"><h3>${esc(t('detailOverview'))}</h3><p class="detail-narrative">${esc(loc.description)}</p></div>
+        ${loc.highlights.length ? `<div class="detail-section"><h3>${esc(t('detailHighlights'))}</h3><ul class="highlights-list">${loc.highlights.map((h) => `<li>${esc(h)}</li>`).join('')}</ul></div>` : ''}
+        ${loc.accessNotes ? `<div class="detail-section"><h3>${esc(t('detailAccess'))}</h3><div class="access-box">${esc(loc.accessNotes)}</div></div>` : ''}
         <div class="coords-action-bar">
-          <span>${escapeHtml(formatCoords(site.lat, site.lng))}</span>
+          <span>${esc(fmtCoords(site.lat, site.lng))}</span>
           <div class="coords-action-links">
-            <button type="button" class="text-btn" id="copy-coords-btn">${escapeHtml(t('copy'))}</button>
-            <a href="${escapeHtml(gmapsUrl)}" target="_blank" rel="noopener noreferrer" class="text-btn">${escapeHtml(t('googleMaps'))}</a>
+            <button type="button" class="text-btn" id="copy-coords-btn">${esc(t('copy'))}</button>
+            <a href="${esc(gmaps)}" target="_blank" rel="noopener noreferrer" class="text-btn">${esc(t('googleMaps'))}</a>
           </div>
         </div>
+        ${state.isCurator ? `<div class="detail-actions curator-only"><button type="button" id="detail-edit-btn" class="btn btn-secondary">${esc(t('editDetails'))}</button><button type="button" id="detail-delete-btn" class="btn btn-danger-outline">${esc(t('deleteSite'))}</button></div>` : ''}
+      </div>`;
 
-        ${curatorActionsMarkup}
-      </div>
-    `;
+    $('detail-panel').classList.remove('hidden');
 
-    dom.detailPanel.classList.remove('hidden');
-
-    const copyBtn = document.getElementById('copy-coords-btn');
-    if (copyBtn) {
-      copyBtn.addEventListener('click', async () => {
-        const text = `${site.lat.toFixed(5)}, ${site.lng.toFixed(5)}`;
-        try {
-          await navigator.clipboard.writeText(text);
-          showToast(state.lang === 'ka' ? `კოორდინატები დაკოპირდა: ${text}` : `Copied coordinates: ${text}`);
-        } catch {
-          showToast(text);
-        }
-      });
-    }
-
+    $('copy-coords-btn').onclick = async () => {
+      const txt = `${site.lat.toFixed(5)}, ${site.lng.toFixed(5)}`;
+      try { await navigator.clipboard.writeText(txt); } catch {}
+      showToast(state.lang === 'ka' ? `კოორდინატები დაკოპირდა: ${txt}` : `Copied coordinates: ${txt}`);
+    };
     if (state.isCurator) {
-      const editBtn = document.getElementById('detail-edit-btn');
-      const deleteBtn = document.getElementById('detail-delete-btn');
-      if (editBtn) editBtn.addEventListener('click', () => openSiteDialog({ editSite: site }));
-      if (deleteBtn) deleteBtn.addEventListener('click', () => handleDeleteSite(site));
+      $('detail-edit-btn').onclick = () => openSiteDialog({ editSite: site });
+      $('detail-delete-btn').onclick = () => deleteSite(site);
     }
   }
 
-  function closeDetailPanel() {
+  function closeDetail() {
     state.selectedId = null;
-    dom.detailPanel.classList.add('hidden');
+    $('detail-panel').classList.add('hidden');
     renderAll();
   }
 
-  /* --------------------------------------------------------------------------
-     Drop-Pin Placement Mode (Curator Only)
-     -------------------------------------------------------------------------- */
+  /* --- Owner-Only GitHub Curator Mode --- */
 
-  function setDropPinMode(active, returningToDialog = false) {
-    if (active && !state.isCurator) return;
+  const ghHeaders = (token) => ({
+    Authorization: `Bearer ${token}`,
+    Accept: 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28',
+    'Content-Type': 'application/json'
+  });
 
-    state.dropPinMode = active;
-    state.returningToDialog = returningToDialog;
+  async function verifyToken(token) {
+    const res = await fetch(`https://api.github.com/repos/${REPO}`, { headers: ghHeaders(token) });
+    if (res.status === 401) throw new Error('Invalid or expired GitHub token.');
+    if (!res.ok) throw new Error(`Could not verify access to ${REPO} (HTTP ${res.status}).`);
+    const repo = await res.json();
+    if (!repo.permissions?.push) throw new Error(`Token lacks Contents write permission on ${REPO}.`);
+    let username = REPO.split('/')[0];
+    try {
+      const u = await fetch('https://api.github.com/user', { headers: ghHeaders(token) });
+      if (u.ok) username = (await u.json()).login || username;
+    } catch {}
+    return username;
+  }
 
-    dom.dropPinBtn.setAttribute('aria-pressed', String(active));
-    dom.dropPinBanner.classList.toggle('hidden', !active);
-    dom.mapEl.classList.toggle('drop-pin-cursor', active);
+  function saveDraft() {
+    state.hasPendingChanges = JSON.stringify(state.sites) !== JSON.stringify(state.publishedSites);
+    if (state.hasPendingChanges) localStorage.setItem('borjomi_curator_draft_v1', JSON.stringify(state.sites));
+    else localStorage.removeItem('borjomi_curator_draft_v1');
+    updateCuratorBar();
+  }
 
-    if (active) {
-      closeMobileSidebar();
-      if (!returningToDialog) {
-        dom.detailPanel.classList.add('hidden');
+  function unlockCurator(username, token) {
+    state.isCurator = true;
+    state.curatorUser = username;
+    state.curatorToken = token;
+    document.body.classList.add('is-curator');
+    try {
+      const draft = JSON.parse(localStorage.getItem('borjomi_curator_draft_v1') || 'null');
+      if (Array.isArray(draft) && draft.length) {
+        state.sites = draft;
+        state.hasPendingChanges = JSON.stringify(state.sites) !== JSON.stringify(state.publishedSites);
       }
-    } else if (tempPinMarker && map) {
-      map.removeLayer(tempPinMarker);
-      tempPinMarker = null;
+    } catch { localStorage.removeItem('borjomi_curator_draft_v1'); }
+    updateCuratorBar();
+    renderAll();
+    if (state.selectedId) {
+      const s = state.sites.find((x) => x.id === state.selectedId);
+      if (s) renderDetail(s);
     }
+    setTimeout(() => map?.invalidateSize(), 60);
   }
 
-  function handleMapPinPick(lat, lng) {
-    if (!state.isCurator) return;
-
-    const roundedLat = Number(lat.toFixed(5));
-    const roundedLng = Number(lng.toFixed(5));
-
-    if (map) {
-      if (tempPinMarker) map.removeLayer(tempPinMarker);
-      tempPinMarker = L.circleMarker([roundedLat, roundedLng], {
-        radius: 9,
-        color: '#ffffff',
-        weight: 3,
-        fillColor: '#8e2c24',
-        fillOpacity: 1
-      }).addTo(map);
+  function signOutCurator() {
+    if (state.hasPendingChanges && !window.confirm('Sign out with unpublished changes? Your draft stays saved locally.')) return;
+    sessionStorage.removeItem('borjomi_curator_token');
+    localStorage.removeItem('borjomi_curator_token');
+    setDropPin(false);
+    state.isCurator = false;
+    state.curatorUser = '';
+    state.curatorToken = '';
+    state.sites = structuredClone(state.publishedSites);
+    state.hasPendingChanges = false;
+    document.body.classList.remove('is-curator');
+    updateCuratorBar();
+    renderAll();
+    if (state.selectedId) {
+      const s = state.sites.find((x) => x.id === state.selectedId);
+      s ? renderDetail(s) : closeDetail();
     }
+    setTimeout(() => map?.invalidateSize(), 60);
+    showToast(state.lang === 'ka' ? 'კურატორის რეჟიმი დახურულია.' : 'Signed out of Curator Mode.');
+  }
 
-    const wasReturning = state.returningToDialog;
-    setDropPinMode(false, false);
+  function updateCuratorBar() {
+    if (!state.isCurator) {
+      $('curator-btn-label').textContent = t('curatorBtn');
+      $('unsaved-count-badge').classList.add('hidden');
+      return;
+    }
+    $('curator-btn-label').textContent = `@${state.curatorUser}`;
+    $('curator-identity').textContent = `${t('curatorBtn')} (@${state.curatorUser})`;
+    $('curator-bar').classList.toggle('has-changes', state.hasPendingChanges);
+    $('discard-draft-btn').classList.toggle('hidden', !state.hasPendingChanges || state.isPublishing);
+    $('unsaved-count-badge').classList.toggle('hidden', !state.hasPendingChanges);
 
-    if (wasReturning) {
-      dom.fieldLat.value = roundedLat;
-      dom.fieldLng.value = roundedLng;
-      dom.siteDialog.showModal();
-      showToast(`Location updated to ${formatCoords(roundedLat, roundedLng)}`);
+    if (state.isPublishing) {
+      $('curator-dirty-status').textContent = t('curatorStatusPublishing');
+      $('publish-live-btn').disabled = true;
+      $('publish-btn-label').textContent = t('publishing');
+    } else if (state.hasPendingChanges) {
+      $('curator-dirty-status').textContent = t('curatorStatusDirty');
+      $('publish-live-btn').disabled = false;
+      $('publish-btn-label').textContent = t('publishLive');
     } else {
-      openSiteDialog({ presetCoords: { lat: roundedLat, lng: roundedLng } });
+      $('curator-dirty-status').textContent = t('curatorStatusLive');
+      $('publish-live-btn').disabled = true;
+      $('publish-btn-label').textContent = t('published');
     }
   }
 
-  /* --------------------------------------------------------------------------
-     Add / Edit Heritage Site Dialog (Curator Only)
-     -------------------------------------------------------------------------- */
+  async function publishLive() {
+    if (!state.isCurator || state.isPublishing || !state.curatorToken) return;
+    state.isPublishing = true;
+    updateCuratorBar();
+    const url = `https://api.github.com/repos/${REPO}/contents/${SITES_PATH}`;
+    try {
+      let sha;
+      const get = await fetch(`${url}?ref=main&t=${Date.now()}`, { headers: ghHeaders(state.curatorToken), cache: 'no-store' });
+      if (get.ok) sha = (await get.json()).sha;
+      const body = {
+        message: `Update Borjomi heritage sites (${state.sites.length} monuments)`,
+        content: utf8ToBase64(JSON.stringify(state.sites, null, 2) + '\n'),
+        branch: 'main',
+        ...(sha ? { sha } : {})
+      };
+      const put = await fetch(url, { method: 'PUT', headers: ghHeaders(state.curatorToken), body: JSON.stringify(body) });
+      if (!put.ok) throw new Error((await put.json().catch(() => ({}))).message || `Publish failed (HTTP ${put.status}).`);
+      state.publishedSites = structuredClone(state.sites);
+      state.hasPendingChanges = false;
+      localStorage.removeItem('borjomi_curator_draft_v1');
+      showToast(state.lang === 'ka' ? 'გამოქვეყნებულია! საიტი განახლდება ~30–60 წამში.' : 'Published live! Updates for everyone in ~30–60 seconds.');
+    } catch (err) {
+      showToast(err.message || 'Publish failed.', true);
+    } finally {
+      state.isPublishing = false;
+      updateCuratorBar();
+    }
+  }
 
-  function openSiteDialog({ editSite = null, presetCoords = null } = {}) {
+  /* --- Curator Site CRUD & Drop Pin --- */
+
+  function setDropPin(on, returning = false) {
+    if (on && !state.isCurator) return;
+    state.dropPinMode = on;
+    state.returningToDialog = returning;
+    $('drop-pin-btn').setAttribute('aria-pressed', String(on));
+    $('drop-pin-banner').classList.toggle('hidden', !on);
+    $('map').classList.toggle('drop-pin-cursor', on);
+    if (on) {
+      $('atlas-sidebar').classList.remove('open');
+      if (!returning) $('detail-panel').classList.add('hidden');
+    } else if (tempPin && map) {
+      map.removeLayer(tempPin);
+      tempPin = null;
+    }
+  }
+
+  function showPhoto(src) {
+    const safe = cleanImg(src);
+    $('photo-preview-wrap').classList.toggle('hidden', !safe);
+    if (safe) $('photo-preview-img').src = safe;
+    else { $('photo-preview-img').removeAttribute('src'); $('field-image-file').value = ''; }
+  }
+
+  function openSiteDialog({ editSite = null, coords = null } = {}) {
     if (!state.isCurator) return;
-
-    dom.formErrorBanner.classList.add('hidden');
-    dom.formErrorBanner.textContent = '';
+    $('form-error-banner').classList.add('hidden');
     state.uploadedImageDataUrl = '';
 
     if (editSite) {
-      dom.dialogTitle.textContent = t('editorEditTitle');
-      dom.saveSiteBtn.textContent = t('updateDraft');
-      dom.fieldId.value = editSite.id;
-      dom.fieldName.value = editSite.name || '';
-      dom.fieldGeorgian.value = editSite.georgianName || '';
-      dom.fieldCategory.value = CATEGORIES[editSite.category] ? editSite.category : 'archaeological';
-      dom.fieldEra.value = editSite.era || '';
-      dom.fieldPeriod.value = editSite.periodBucket || 'other';
-      dom.fieldCondition.value = editSite.condition || 'Preserved Structure';
-      dom.fieldArea.value = editSite.area || '';
-      dom.fieldLat.value = Number(editSite.lat).toFixed(5);
-      dom.fieldLng.value = Number(editSite.lng).toFixed(5);
-      dom.fieldSummary.value = editSite.summary || '';
-      dom.fieldDescription.value = editSite.description || '';
-      dom.fieldHighlights.value = (editSite.highlights || []).join(', ');
-      dom.fieldAccess.value = editSite.accessNotes || '';
-
-      dom.fieldEraKa.value = editSite.eraKa || '';
-      dom.fieldAreaKa.value = editSite.areaKa || '';
-      dom.fieldSummaryKa.value = editSite.summaryKa || '';
-      dom.fieldDescriptionKa.value = editSite.descriptionKa || '';
-      dom.fieldHighlightsKa.value = (editSite.highlightsKa || []).join(', ');
-      dom.fieldAccessKa.value = editSite.accessNotesKa || '';
-
-      if (editSite.imageUrl && editSite.imageUrl.startsWith('data:image/')) {
+      $('dialog-title').textContent = t('editorEditTitle');
+      $('save-site-btn').textContent = t('updateDraft');
+      $('site-id').value = editSite.id;
+      $('field-name').value = editSite.name || '';
+      $('field-georgian').value = editSite.georgianName || '';
+      $('field-category').value = CATEGORIES[editSite.category] ? editSite.category : 'archaeological';
+      $('field-era').value = editSite.era || '';
+      $('field-period').value = editSite.periodBucket || 'other';
+      $('field-condition').value = editSite.condition || 'Preserved Structure';
+      $('field-area').value = editSite.area || '';
+      $('field-lat').value = Number(editSite.lat).toFixed(5);
+      $('field-lng').value = Number(editSite.lng).toFixed(5);
+      $('field-summary').value = editSite.summary || '';
+      $('field-description').value = editSite.description || '';
+      $('field-highlights').value = (editSite.highlights || []).join(', ');
+      $('field-access').value = editSite.accessNotes || '';
+      $('field-era-ka').value = editSite.eraKa || '';
+      $('field-area-ka').value = editSite.areaKa || '';
+      $('field-summary-ka').value = editSite.summaryKa || '';
+      $('field-description-ka').value = editSite.descriptionKa || '';
+      $('field-highlights-ka').value = (editSite.highlightsKa || []).join(', ');
+      $('field-access-ka').value = editSite.accessNotesKa || '';
+      if (editSite.imageUrl?.startsWith('data:image/')) {
         state.uploadedImageDataUrl = editSite.imageUrl;
-        dom.fieldImageUrl.value = '';
-        showPhotoPreview(editSite.imageUrl);
+        $('field-image-url').value = '';
       } else {
-        dom.fieldImageUrl.value = editSite.imageUrl || '';
-        if (editSite.imageUrl) showPhotoPreview(editSite.imageUrl);
-        else hidePhotoPreview();
+        $('field-image-url').value = editSite.imageUrl || '';
       }
+      showPhoto(editSite.imageUrl);
     } else {
-      dom.siteForm.reset();
-      dom.dialogTitle.textContent = t('editorAddTitle');
-      dom.saveSiteBtn.textContent = t('saveToDraft');
-      dom.fieldId.value = '';
-      hidePhotoPreview();
-
-      if (presetCoords) {
-        dom.fieldLat.value = presetCoords.lat;
-        dom.fieldLng.value = presetCoords.lng;
-      } else if (map) {
-        const c = map.getCenter();
-        dom.fieldLat.value = c.lat.toFixed(4);
-        dom.fieldLng.value = c.lng.toFixed(4);
-      } else {
-        dom.fieldLat.value = BORJOMI_CENTER[0];
-        dom.fieldLng.value = BORJOMI_CENTER[1];
-      }
+      $('site-form').reset();
+      $('dialog-title').textContent = t('editorAddTitle');
+      $('save-site-btn').textContent = t('saveToDraft');
+      $('site-id').value = '';
+      showPhoto('');
+      const pt = coords || (map ? map.getCenter() : { lat: BORJOMI_CENTER[0], lng: BORJOMI_CENTER[1] });
+      $('field-lat').value = Number(pt.lat).toFixed(4);
+      $('field-lng').value = Number(pt.lng).toFixed(4);
     }
 
-    dom.siteDialog.showModal();
-    dom.fieldName.focus();
+    $('site-dialog').showModal();
+    $('field-name').focus();
   }
 
-  function showPhotoPreview(src) {
-    const safe = sanitizeImageUrl(src);
-    if (!safe) {
-      hidePhotoPreview();
-      return;
-    }
-    dom.photoPreviewImg.src = safe;
-    dom.photoPreviewWrap.classList.remove('hidden');
-  }
-
-  function hidePhotoPreview() {
-    dom.photoPreviewImg.removeAttribute('src');
-    dom.photoPreviewWrap.classList.add('hidden');
-    dom.fieldImageFile.value = '';
-  }
-
-  function handleImageUpload(file) {
+  function deleteSite(site) {
     if (!state.isCurator) return;
-    if (!file || !file.type.startsWith('image/')) {
-      showToast('Please select a valid image file.', true);
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const maxW = 720;
-        const scale = Math.min(1, maxW / img.width);
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        const compressed = canvas.toDataURL('image/jpeg', 0.72);
-        state.uploadedImageDataUrl = compressed;
-        dom.fieldImageUrl.value = '';
-        showPhotoPreview(compressed);
-        showToast('Photo compressed and ready to publish.');
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
+    const name = localized(site).title;
+    if (!window.confirm(state.lang === 'ka' ? `წავშალოთ „${name}“?` : `Remove "${name}" from the atlas?`)) return;
+    state.sites = state.sites.filter((s) => s.id !== site.id);
+    saveDraft();
+    closeDetail();
+    showToast(state.lang === 'ka' ? `წაიშალა „${name}“ — დააჭირეთ „გამოქვეყნებას“.` : `Removed "${name}" — click Publish Live.`);
   }
 
-  function handleFormSubmit(e) {
-    e.preventDefault();
-    if (!state.isCurator) return;
-
-    dom.formErrorBanner.classList.add('hidden');
-
-    const name = dom.fieldName.value.trim();
-    const lat = parseFloat(dom.fieldLat.value);
-    const lng = parseFloat(dom.fieldLng.value);
-    const summary = dom.fieldSummary.value.trim();
-
-    if (!name) {
-      return showFormError('Please enter a name for the cultural heritage site.');
-    }
-    if (!Number.isFinite(lat) || lat < 40.5 || lat > 44.0) {
-      return showFormError('Latitude must be a valid coordinate within Georgia (e.g., 41.8389).');
-    }
-    if (!Number.isFinite(lng) || lng < 39.5 || lng > 47.0) {
-      return showFormError('Longitude must be a valid coordinate within Georgia (e.g., 43.3792).');
-    }
-    if (!summary) {
-      return showFormError('Please provide a short one-sentence summary.');
-    }
-
-    const rawImgUrl = dom.fieldImageUrl.value.trim();
-    if (rawImgUrl && !sanitizeImageUrl(rawImgUrl)) {
-      return showFormError('Photo URL must begin with https:// or http://.');
-    }
-
-    const finalImageUrl = state.uploadedImageDataUrl || sanitizeImageUrl(rawImgUrl);
-    const splitList = (val) => val.split(',').map(item => item.trim()).filter(Boolean);
-
-    const existingId = dom.fieldId.value.trim();
-    const existingIndex = existingId ? state.sites.findIndex(s => s.id === existingId) : -1;
-
-    const record = normalizeSite({
-      id: existingIndex >= 0 ? existingId : generateId(name),
-      name,
-      georgianName: dom.fieldGeorgian.value.trim(),
-      category: dom.fieldCategory.value,
-      era: dom.fieldEra.value.trim() || 'Historical',
-      eraKa: dom.fieldEraKa.value.trim(),
-      periodBucket: dom.fieldPeriod.value || 'other',
-      condition: dom.fieldCondition.value || 'Preserved Structure',
-      area: dom.fieldArea.value.trim() || 'Borjomi Municipality',
-      areaKa: dom.fieldAreaKa.value.trim(),
-      lat,
-      lng,
-      summary,
-      summaryKa: dom.fieldSummaryKa.value.trim(),
-      description: dom.fieldDescription.value.trim() || summary,
-      descriptionKa: dom.fieldDescriptionKa.value.trim(),
-      highlights: splitList(dom.fieldHighlights.value),
-      highlightsKa: splitList(dom.fieldHighlightsKa.value),
-      accessNotes: dom.fieldAccess.value.trim(),
-      accessNotesKa: dom.fieldAccessKa.value.trim(),
-      imageUrl: finalImageUrl
-    });
-
-    if (existingIndex >= 0) {
-      state.sites[existingIndex] = record;
-    } else {
-      state.sites.unshift(record);
-    }
-
-    saveCuratorDraft();
-
-    if (state.activeCategories.size > 0 && !state.activeCategories.has(record.category)) {
-      state.activeCategories.add(record.category);
-    }
-    if (state.eraFilter !== 'all' && state.eraFilter !== record.periodBucket) {
-      state.eraFilter = 'all';
-      dom.eraFilter.value = 'all';
-    }
-    if (state.searchQuery) {
-      state.searchQuery = '';
-      dom.searchInput.value = '';
-    }
-
-    dom.siteDialog.close();
-    if (tempPinMarker && map) {
-      map.removeLayer(tempPinMarker);
-      tempPinMarker = null;
-    }
-
-    selectSite(record.id, true);
-    const displayName = getLocalizedSite(record).primaryName;
-    showToast(existingIndex >= 0
-      ? (state.lang === 'ka' ? `განახლდა „${displayName}“ — დააჭირეთ „გამოქვეყნებას“.` : `Updated "${displayName}" — click Publish Live when ready.`)
-      : (state.lang === 'ka' ? `დაემატა „${displayName}“ — დააჭირეთ „გამოქვეყნებას“.` : `Added "${displayName}" — click Publish Live to make it public.`));
-  }
-
-  function showFormError(msg) {
-    dom.formErrorBanner.textContent = msg;
-    dom.formErrorBanner.classList.remove('hidden');
-  }
-
-  function handleDeleteSite(site) {
-    if (!state.isCurator) return;
-    const displayName = getLocalizedSite(site).primaryName;
-    const confirmed = window.confirm(
-      state.lang === 'ka'
-        ? `წავშალოთ „${displayName}“ ბორჯომის მემკვიდრეობის ატლასიდან?`
-        : `Remove "${displayName}" from the Borjomi Heritage Atlas?`
-    );
-    if (!confirmed) return;
-
-    state.sites = state.sites.filter(s => s.id !== site.id);
-    saveCuratorDraft();
-    closeDetailPanel();
-    showToast(state.lang === 'ka'
-      ? `წაიშალა „${displayName}“ — დააჭირეთ „გამოქვეყნებას“.`
-      : `Removed "${displayName}" — click Publish Live to update the public map.`);
-  }
-
-  /* --------------------------------------------------------------------------
-     Curator Export / Import Backup Tools
-     -------------------------------------------------------------------------- */
-
-  function downloadFile(content, filename, mimeType) {
-    const blob = new Blob([content], { type: mimeType });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
-  function exportJson() {
-    if (!state.isCurator) return;
-    const cleanSites = state.sites.map(normalizeSite);
-    downloadFile(JSON.stringify(cleanSites, null, 2) + '\n', 'sites.json', 'application/json');
-    showToast(`Downloaded sites.json (${cleanSites.length} heritage sites).`);
-  }
-
-  function exportGeoJson() {
-    if (!state.isCurator) return;
-    const geojson = {
-      type: 'FeatureCollection',
-      name: 'Borjomi Cultural Heritage Atlas',
-      features: state.sites.map(site => ({
-        type: 'Feature',
-        geometry: {
-          type: 'Point',
-          coordinates: [site.lng, site.lat]
-        },
-        properties: {
-          id: site.id,
-          name: site.name,
-          georgianName: site.georgianName || '',
-          category: site.category,
-          categoryLabel: getCategory(site.category).label,
-          era: site.era || '',
-          condition: site.condition || '',
-          area: site.area || '',
-          summary: site.summary || '',
-          description: site.description || '',
-          accessNotes: site.accessNotes || ''
-        }
-      }))
-    };
-    downloadFile(JSON.stringify(geojson, null, 2), 'borjomi-heritage-atlas.geojson', 'application/geo+json');
-    showToast(`Exported ${state.sites.length} sites as GeoJSON.`);
-  }
-
-  function handleImportJson(file) {
-    if (!state.isCurator || !file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed = JSON.parse(reader.result);
-        const incoming = Array.isArray(parsed) ? parsed : parsed.sites;
-        if (!Array.isArray(incoming)) {
-          throw new Error('JSON must contain an array of heritage sites.');
-        }
-
-        let addedCount = 0;
-        const existingIds = new Set(state.sites.map(s => s.id));
-
-        incoming.forEach(item => {
-          if (!isValidSiteObject(item)) return;
-          if (item.id && existingIds.has(item.id)) return;
-          const normalized = normalizeSite({
-            ...item,
-            id: item.id && !existingIds.has(item.id) ? item.id : generateId(item.name)
-          });
-          state.sites.unshift(normalized);
-          existingIds.add(normalized.id);
-          addedCount++;
-        });
-
-        saveCuratorDraft();
-        renderAll();
-        dom.dataDialog.close();
-        showToast(addedCount > 0
-          ? `Imported ${addedCount} site(s) into draft — click Publish Live when ready.`
-          : 'All sites in that file are already in the registry.');
-      } catch {
-        showToast('Could not import file — invalid JSON format.', true);
-      }
-      dom.importJsonFile.value = '';
-    };
-    reader.readAsText(file);
-  }
-
-  /* --------------------------------------------------------------------------
-     Mobile Sidebar & Dialog Backdrop Fallback
-     -------------------------------------------------------------------------- */
-
-  function toggleMobileSidebar() {
-    const isOpen = dom.sidebar.classList.toggle('open');
-    dom.sidebarToggle.setAttribute('aria-expanded', String(isOpen));
-  }
-
-  function closeMobileSidebar() {
-    dom.sidebar.classList.remove('open');
-    dom.sidebarToggle.setAttribute('aria-expanded', 'false');
-  }
-
-  function enableBackdropLightDismiss(dialogEl) {
-    dialogEl.addEventListener('click', (e) => {
-      if (e.target === dialogEl) {
-        dialogEl.close();
-      }
-    });
-  }
-
-  /* --------------------------------------------------------------------------
-     Event Wiring & Boot
-     -------------------------------------------------------------------------- */
+  /* --- Init & Events --- */
 
   function bindEvents() {
-    dom.sidebarToggle.addEventListener('click', toggleMobileSidebar);
-    dom.themeToggle.addEventListener('click', toggleTheme);
+    $('sidebar-toggle').onclick = () => {
+      const open = $('atlas-sidebar').classList.toggle('open');
+      $('sidebar-toggle').setAttribute('aria-expanded', String(open));
+    };
 
-    // Language Switcher (EN / KA)
-    dom.langBtns.forEach(btn => {
-      btn.addEventListener('click', () => setLanguage(btn.dataset.lang));
-    });
+    $('theme-toggle').onclick = () => {
+      const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem('borjomi_atlas_theme', next);
+      $('map').classList.toggle('darken-tiles', BASEMAPS[state.basemap].dark);
+    };
 
-    dom.searchInput.addEventListener('input', (e) => {
-      state.searchQuery = e.target.value;
-      renderAll();
-    });
+    document.querySelectorAll('.lang-btn').forEach((b) => { b.onclick = () => setLanguage(b.dataset.lang); });
+    document.querySelectorAll('.basemap-btn').forEach((b) => { b.onclick = () => setBasemap(b.dataset.basemap); });
 
-    dom.clearSearchBtn.addEventListener('click', () => {
-      state.searchQuery = '';
-      dom.searchInput.value = '';
-      dom.searchInput.focus();
-      renderAll();
-    });
+    $('search-input').oninput = (e) => { state.searchQuery = e.target.value; renderAll(); };
+    $('clear-search-btn').onclick = () => { state.searchQuery = ''; $('search-input').value = ''; $('search-input').focus(); renderAll(); };
+    $('era-filter').onchange = (e) => { state.eraFilter = e.target.value; renderAll(); };
+    $('reset-filters-btn').onclick = resetFilters;
+    $('fit-all-btn').onclick = () => fitSites(getFiltered());
+    $('center-borjomi-btn').onclick = () => map?.flyTo(BORJOMI_CENTER, BORJOMI_ZOOM, { duration: 0.65 });
+    $('close-detail-btn').onclick = closeDetail;
 
-    dom.eraFilter.addEventListener('change', (e) => {
-      state.eraFilter = e.target.value;
-      renderAll();
-    });
+    // Curator Auth
+    $('curator-auth-btn').onclick = () => {
+      if (state.isCurator) return signOutCurator();
+      $('curator-error-banner').classList.add('hidden');
+      $('curator-token-input').value = '';
+      $('curator-dialog').showModal();
+      $('curator-token-input').focus();
+    };
+    $('close-curator-dialog').onclick = $('cancel-curator-dialog').onclick = () => $('curator-dialog').close();
+    $('curator-dialog').onclick = (e) => { if (e.target === $('curator-dialog')) $('curator-dialog').close(); };
 
-    dom.resetFiltersBtn.addEventListener('click', resetFilters);
-
-    dom.basemapBtns.forEach(btn => {
-      btn.addEventListener('click', () => setBasemap(btn.dataset.basemap));
-    });
-
-    dom.fitAllBtn.addEventListener('click', () => fitMapToSites(getFilteredSites()));
-    dom.centerBorjomiBtn.addEventListener('click', () => {
-      if (map) map.flyTo(BORJOMI_CENTER, BORJOMI_ZOOM, { duration: 0.65 });
-    });
-
-    // Curator Auth Modal
-    dom.curatorAuthBtn.addEventListener('click', () => {
-      if (state.isCurator) {
-        signOutCurator();
-        return;
-      }
-      dom.curatorErrorBanner.classList.add('hidden');
-      dom.curatorTokenInput.value = '';
-      dom.localPreviewBox.classList.toggle('hidden', !IS_LOCAL_ENV);
-      dom.curatorDialog.showModal();
-      dom.curatorTokenInput.focus();
-    });
-
-    dom.closeCuratorDialogBtn.addEventListener('click', () => dom.curatorDialog.close());
-    dom.cancelCuratorDialogBtn.addEventListener('click', () => dom.curatorDialog.close());
-    enableBackdropLightDismiss(dom.curatorDialog);
-
-    dom.curatorForm.addEventListener('submit', async (e) => {
+    $('curator-form').onsubmit = async (e) => {
       e.preventDefault();
-      dom.curatorErrorBanner.classList.add('hidden');
-
-      const token = dom.curatorTokenInput.value.trim();
-      if (!token) {
-        dom.curatorErrorBanner.textContent = 'Please paste your GitHub Personal Access Token.';
-        dom.curatorErrorBanner.classList.remove('hidden');
-        return;
-      }
-
-      dom.verifyCuratorBtn.disabled = true;
-      dom.verifyCuratorBtn.textContent = t('verifying');
-
+      const errEl = $('curator-error-banner');
+      errEl.classList.add('hidden');
+      const token = $('curator-token-input').value.trim();
+      if (!token) { errEl.textContent = 'Please paste your GitHub Personal Access Token.'; return errEl.classList.remove('hidden'); }
+      $('verify-curator-btn').disabled = true;
+      $('verify-curator-btn').textContent = t('verifying');
       try {
-        const { username } = await verifyGitHubToken(token);
-        clearSavedTokens();
-        if (dom.curatorRemember.checked) {
-          localStorage.setItem(TOKEN_LOCAL_KEY, token);
-        } else {
-          sessionStorage.setItem(TOKEN_SESSION_KEY, token);
-        }
-        dom.curatorTokenInput.value = '';
-        dom.curatorDialog.close();
-        unlockCurator({ mode: 'github', username, token });
-        showToast(state.lang === 'ka' ? `კურატორის რეჟიმი გაიხსნა (@${username}).` : `Curator Mode unlocked for @${username}.`);
+        const user = await verifyToken(token);
+        sessionStorage.removeItem('borjomi_curator_token');
+        localStorage.removeItem('borjomi_curator_token');
+        ($('curator-remember').checked ? localStorage : sessionStorage).setItem('borjomi_curator_token', token);
+        $('curator-token-input').value = '';
+        $('curator-dialog').close();
+        unlockCurator(user, token);
+        showToast(state.lang === 'ka' ? `კურატორის რეჟიმი გაიხსნა (@${user}).` : `Curator Mode unlocked for @${user}.`);
       } catch (err) {
-        dom.curatorErrorBanner.textContent = err.message || 'Verification failed.';
-        dom.curatorErrorBanner.classList.remove('hidden');
+        errEl.textContent = err.message || 'Verification failed.';
+        errEl.classList.remove('hidden');
       } finally {
-        dom.verifyCuratorBtn.disabled = false;
-        dom.verifyCuratorBtn.textContent = t('verifyUnlock');
+        $('verify-curator-btn').disabled = false;
+        $('verify-curator-btn').textContent = t('verifyUnlock');
       }
-    });
+    };
 
-    if (dom.localCuratorBtn) {
-      dom.localCuratorBtn.addEventListener('click', () => {
-        if (!IS_LOCAL_ENV) return;
-        dom.curatorDialog.close();
-        unlockCurator({ mode: 'local-preview', username: 'local' });
-        showToast(state.lang === 'ka' ? 'ლოკალური კურატორის რეჟიმი გაიხსნა.' : 'Local Preview Curator Mode unlocked.');
-      });
-    }
+    $('publish-live-btn').onclick = publishLive;
+    $('curator-signout-btn').onclick = signOutCurator;
+    $('discard-draft-btn').onclick = () => {
+      if (!state.isCurator || !state.hasPendingChanges || !window.confirm('Discard all unpublished changes?')) return;
+      state.sites = structuredClone(state.publishedSites);
+      state.hasPendingChanges = false;
+      localStorage.removeItem('borjomi_curator_draft_v1');
+      updateCuratorBar();
+      renderAll();
+      if (state.selectedId) {
+        const s = state.sites.find((x) => x.id === state.selectedId);
+        s ? renderDetail(s) : closeDetail();
+      }
+      showToast(state.lang === 'ka' ? 'ცვლილებები გაუქმდა.' : 'Reverted to live published sites.');
+    };
 
-    // Curator Bar Actions
-    dom.publishLiveBtn.addEventListener('click', publishToGitHub);
-    dom.discardDraftBtn.addEventListener('click', discardCuratorDraft);
-    dom.curatorSignoutBtn.addEventListener('click', signOutCurator);
+    // Curator Editor
+    $('drop-pin-btn').onclick = () => setDropPin(!state.dropPinMode);
+    $('cancel-drop-pin').onclick = () => { const r = state.returningToDialog; setDropPin(false); if (r) $('site-dialog').showModal(); };
+    $('add-site-btn').onclick = () => { setDropPin(false); openSiteDialog(); };
+    $('pick-on-map-btn').onclick = () => { $('site-dialog').close(); setDropPin(true, true); };
+    $('close-site-dialog').onclick = $('cancel-site-dialog').onclick = () => $('site-dialog').close();
+    $('site-dialog').onclick = (e) => { if (e.target === $('site-dialog')) $('site-dialog').close(); };
 
-    // Curator Editing Controls
-    dom.dropPinBtn.addEventListener('click', () => {
+    $('field-image-url').oninput = () => { state.uploadedImageDataUrl = ''; showPhoto($('field-image-url').value); };
+    $('remove-photo-btn').onclick = () => { state.uploadedImageDataUrl = ''; $('field-image-url').value = ''; showPhoto(''); };
+    $('field-image-file').onchange = (e) => {
+      const file = e.target.files?.[0];
+      if (!file?.type.startsWith('image/')) return showToast('Please select a valid image file.', true);
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(1, 720 / img.width);
+          const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * scale), height: Math.round(img.height * scale) });
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          state.uploadedImageDataUrl = canvas.toDataURL('image/jpeg', 0.72);
+          $('field-image-url').value = '';
+          showPhoto(state.uploadedImageDataUrl);
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    };
+
+    $('site-form').onsubmit = (e) => {
+      e.preventDefault();
       if (!state.isCurator) return;
-      setDropPinMode(!state.dropPinMode, false);
-    });
+      const err = $('form-error-banner');
+      err.classList.add('hidden');
+      const fail = (m) => { err.textContent = m; err.classList.remove('hidden'); };
 
-    dom.cancelDropPinBtn.addEventListener('click', () => {
-      const shouldReopen = state.returningToDialog;
-      setDropPinMode(false, false);
-      if (shouldReopen && state.isCurator) dom.siteDialog.showModal();
-    });
+      const name = $('field-name').value.trim();
+      const lat = parseFloat($('field-lat').value);
+      const lng = parseFloat($('field-lng').value);
+      const summary = $('field-summary').value.trim();
+      if (!name) return fail('Please enter a site name.');
+      if (!Number.isFinite(lat) || lat < 40.5 || lat > 44) return fail('Enter a valid latitude in Georgia (e.g., 41.8389).');
+      if (!Number.isFinite(lng) || lng < 39.5 || lng > 47) return fail('Enter a valid longitude in Georgia (e.g., 43.3792).');
+      if (!summary) return fail('Please enter a short summary.');
 
-    dom.addSiteBtn.addEventListener('click', () => {
-      if (!state.isCurator) return;
-      setDropPinMode(false, false);
-      openSiteDialog();
-    });
+      const rawUrl = $('field-image-url').value.trim();
+      if (rawUrl && !cleanImg(rawUrl)) return fail('Photo URL must begin with https:// or http://.');
 
-    dom.closeDetailBtn.addEventListener('click', closeDetailPanel);
+      const split = (id) => $(id).value.split(',').map((s) => s.trim()).filter(Boolean);
+      const existingId = $('site-id').value.trim();
+      const idx = existingId ? state.sites.findIndex((s) => s.id === existingId) : -1;
+      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 32);
 
-    // Site Modal
-    dom.siteForm.addEventListener('submit', handleFormSubmit);
-    dom.closeSiteDialogBtn.addEventListener('click', () => dom.siteDialog.close());
-    dom.cancelSiteDialogBtn.addEventListener('click', () => dom.siteDialog.close());
-    dom.pickOnMapBtn.addEventListener('click', () => {
-      if (!state.isCurator) return;
-      dom.siteDialog.close();
-      setDropPinMode(true, true);
-    });
+      const site = {
+        id: idx >= 0 ? existingId : `${slug || 'heritage'}-${Date.now().toString(36)}`,
+        name,
+        georgianName: $('field-georgian').value.trim(),
+        category: CATEGORIES[$('field-category').value] ? $('field-category').value : 'archaeological',
+        era: $('field-era').value.trim() || 'Historical',
+        eraKa: $('field-era-ka').value.trim(),
+        periodBucket: $('field-period').value || 'other',
+        condition: $('field-condition').value || 'Preserved Structure',
+        area: $('field-area').value.trim() || 'Borjomi Municipality',
+        areaKa: $('field-area-ka').value.trim(),
+        lat: Number(lat.toFixed(5)),
+        lng: Number(lng.toFixed(5)),
+        summary,
+        summaryKa: $('field-summary-ka').value.trim(),
+        description: $('field-description').value.trim() || summary,
+        descriptionKa: $('field-description-ka').value.trim(),
+        highlights: split('field-highlights'),
+        highlightsKa: split('field-highlights-ka'),
+        accessNotes: $('field-access').value.trim(),
+        accessNotesKa: $('field-access-ka').value.trim(),
+        imageUrl: state.uploadedImageDataUrl || cleanImg(rawUrl)
+      };
 
-    dom.fieldImageUrl.addEventListener('input', () => {
-      state.uploadedImageDataUrl = '';
-      if (dom.fieldImageUrl.value.trim()) showPhotoPreview(dom.fieldImageUrl.value.trim());
-      else hidePhotoPreview();
-    });
+      if (idx >= 0) state.sites[idx] = site;
+      else state.sites.unshift(site);
 
-    dom.fieldImageFile.addEventListener('change', (e) => {
-      if (e.target.files && e.target.files[0]) handleImageUpload(e.target.files[0]);
-    });
+      saveDraft();
+      $('site-dialog').close();
+      if (tempPin && map) { map.removeLayer(tempPin); tempPin = null; }
+      resetFilters();
+      selectSite(site.id, true);
+      showToast(state.lang === 'ka' ? 'მონახაზი შენახულია — დააჭირეთ „გამოქვეყნებას“.' : 'Saved to draft — click Publish Live when ready.');
+    };
 
-    dom.removePhotoBtn.addEventListener('click', () => {
-      state.uploadedImageDataUrl = '';
-      dom.fieldImageUrl.value = '';
-      hidePhotoPreview();
-    });
-
-    enableBackdropLightDismiss(dom.siteDialog);
-
-    // Data Tools Modal (Curator Only)
-    dom.dataToolsBtn.addEventListener('click', () => {
-      if (!state.isCurator) return;
-      dom.dataDialog.showModal();
-    });
-    dom.closeDataDialogBtn.addEventListener('click', () => dom.dataDialog.close());
-    dom.exportJsonBtn.addEventListener('click', exportJson);
-    dom.exportGeojsonBtn.addEventListener('click', exportGeoJson);
-    dom.importJsonFile.addEventListener('change', (e) => {
-      if (e.target.files && e.target.files[0]) handleImportJson(e.target.files[0]);
-    });
-    enableBackdropLightDismiss(dom.dataDialog);
-
-    // Keyboard Shortcuts
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        if (state.dropPinMode) {
-          const shouldReopen = state.returningToDialog;
-          setDropPinMode(false, false);
-          if (shouldReopen && state.isCurator) dom.siteDialog.showModal();
-        } else if (!dom.siteDialog.open && !dom.dataDialog.open && !dom.curatorDialog.open && state.selectedId) {
-          closeDetailPanel();
-        }
+      if (e.key !== 'Escape') return;
+      if (state.dropPinMode) {
+        const r = state.returningToDialog;
+        setDropPin(false);
+        if (r) $('site-dialog').showModal();
+      } else if (!$('site-dialog').open && !$('curator-dialog').open && state.selectedId) {
+        closeDetail();
       }
     });
   }
 
   async function init() {
-    initTheme();
-    initLanguage();
-    initMap();
+    document.documentElement.setAttribute('data-theme', localStorage.getItem('borjomi_atlas_theme') === 'dark' ? 'dark' : 'light');
+    state.lang = localStorage.getItem('borjomi_atlas_lang') === 'ka' ? 'ka' : 'en';
+    applyLanguage();
+
+    if (typeof L !== 'undefined') {
+      map = L.map('map', { center: BORJOMI_CENTER, zoom: BORJOMI_ZOOM, zoomControl: false, minZoom: 8, maxZoom: 18 });
+      L.control.zoom({ position: 'topleft' }).addTo(map);
+      setBasemap('topo');
+      map.on('mousemove', (e) => {
+        state.cursor = e.latlng;
+        $('coords-readout').textContent = `${fmtCoords(e.latlng.lat, e.latlng.lng)} · ${t('borjomiGorge')}`;
+      });
+      map.on('click', (e) => {
+        if (!state.isCurator || !state.dropPinMode) return;
+        const lat = Number(e.latlng.lat.toFixed(5));
+        const lng = Number(e.latlng.lng.toFixed(5));
+        if (tempPin) map.removeLayer(tempPin);
+        tempPin = L.circleMarker([lat, lng], { radius: 9, color: '#fff', weight: 3, fillColor: '#8e2c24', fillOpacity: 1 }).addTo(map);
+        const returning = state.returningToDialog;
+        setDropPin(false);
+        if (returning) { $('field-lat').value = lat; $('field-lng').value = lng; $('site-dialog').showModal(); }
+        else openSiteDialog({ coords: { lat, lng } });
+      });
+    }
+
     bindEvents();
 
-    const loaded = await loadPublishedSites();
-    state.publishedSites = cloneSites(loaded);
-    state.sites = cloneSites(loaded);
+    try {
+      const res = await fetch(`./${SITES_PATH}?v=${Date.now()}`, { cache: 'no-store' });
+      if (res.ok) state.publishedSites = await res.json();
+    } catch (err) {
+      console.error('Failed to load sites.json:', err);
+    }
+
+    state.sites = structuredClone(state.publishedSites);
     renderAll();
-    updateCuratorUI();
+    updateCuratorBar();
+    setTimeout(() => fitSites(state.sites), 180);
 
-    setTimeout(() => fitMapToSites(state.sites), 180);
-
-    await tryAutoRestoreCuratorSession();
+    const savedToken = sessionStorage.getItem('borjomi_curator_token') || localStorage.getItem('borjomi_curator_token');
+    if (savedToken) {
+      try { unlockCurator(await verifyToken(savedToken), savedToken); }
+      catch { sessionStorage.removeItem('borjomi_curator_token'); localStorage.removeItem('borjomi_curator_token'); }
+    }
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
+  document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', init) : init();
 })();
