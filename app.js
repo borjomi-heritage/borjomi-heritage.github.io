@@ -1,31 +1,53 @@
 /**
  * Borjomi Heritage Atlas — Main Application Logic
- * Interactive Leaflet map, filtering, pin placement, localStorage persistence, and GeoJSON export.
+ * Public read-only heritage atlas backed by sites.json, with owner-only GitHub Curator Mode
+ * that verifies repository write permission and publishes changes live to GitHub Pages.
  */
 
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'borjomi_heritage_atlas_v1';
+  const GITHUB_OWNER = 'borjomi-heritage';
+  const GITHUB_REPO = 'borjomi-heritage.github.io';
+  const GITHUB_BRANCH = 'main';
+  const SITES_PATH = 'sites.json';
+
+  const TOKEN_SESSION_KEY = 'borjomi_curator_token_session';
+  const TOKEN_LOCAL_KEY = 'borjomi_curator_token_local';
+  const DRAFT_STORAGE_KEY = 'borjomi_curator_draft_v1';
   const THEME_KEY = 'borjomi_atlas_theme';
+
   const BORJOMI_CENTER = [41.816, 43.368];
   const BORJOMI_ZOOM = 11;
 
   const CATEGORIES = window.BORJOMI_CATEGORIES;
   const DEFAULT_SITES = window.BORJOMI_DEFAULT_SITES;
 
+  const IS_LOCAL_ENV =
+    location.protocol === 'file:' ||
+    location.hostname === 'localhost' ||
+    location.hostname === '127.0.0.1';
+
   // Application State
   const state = {
     sites: [],
+    publishedSites: [],
     selectedId: null,
     searchQuery: '',
     activeCategories: new Set(), // empty = all categories
     eraFilter: 'all',
-    customOnly: false,
     basemap: 'topo',
     dropPinMode: false,
     returningToDialog: false,
-    uploadedImageDataUrl: ''
+    uploadedImageDataUrl: '',
+
+    // Curator Auth State (strictly false for public visitors)
+    isCurator: false,
+    curatorModeType: null, // 'github' | 'local-preview'
+    curatorUser: '',
+    curatorToken: '',
+    hasPendingChanges: false,
+    isPublishing: false
   };
 
   // Leaflet References
@@ -71,9 +93,8 @@
     categoryChips: document.getElementById('category-chips'),
     resetFiltersBtn: document.getElementById('reset-filters-btn'),
     eraFilter: document.getElementById('era-filter'),
-    customOnlyFilter: document.getElementById('custom-only-filter'),
     siteCountLabel: document.getElementById('site-count-label'),
-    customCountBadge: document.getElementById('custom-count-badge'),
+    unsavedCountBadge: document.getElementById('unsaved-count-badge'),
     siteList: document.getElementById('site-list'),
 
     mapEl: document.getElementById('map'),
@@ -85,6 +106,28 @@
     centerBorjomiBtn: document.getElementById('center-borjomi-btn'),
     coordsReadout: document.getElementById('coords-readout'),
     basemapBtns: document.querySelectorAll('.basemap-btn'),
+
+    // Curator UI
+    curatorAuthBtn: document.getElementById('curator-auth-btn'),
+    curatorBtnLabel: document.getElementById('curator-btn-label'),
+    curatorBar: document.getElementById('curator-bar'),
+    curatorIdentity: document.getElementById('curator-identity'),
+    curatorDirtyStatus: document.getElementById('curator-dirty-status'),
+    discardDraftBtn: document.getElementById('discard-draft-btn'),
+    publishLiveBtn: document.getElementById('publish-live-btn'),
+    publishBtnLabel: document.getElementById('publish-btn-label'),
+    curatorSignoutBtn: document.getElementById('curator-signout-btn'),
+
+    curatorDialog: document.getElementById('curator-dialog'),
+    curatorForm: document.getElementById('curator-form'),
+    curatorErrorBanner: document.getElementById('curator-error-banner'),
+    curatorTokenInput: document.getElementById('curator-token-input'),
+    curatorRemember: document.getElementById('curator-remember'),
+    verifyCuratorBtn: document.getElementById('verify-curator-btn'),
+    closeCuratorDialogBtn: document.getElementById('close-curator-dialog'),
+    cancelCuratorDialogBtn: document.getElementById('cancel-curator-dialog'),
+    localPreviewBox: document.getElementById('local-preview-box'),
+    localCuratorBtn: document.getElementById('local-curator-btn'),
 
     detailPanel: document.getElementById('detail-panel'),
     detailContent: document.getElementById('detail-content'),
@@ -125,14 +168,13 @@
     exportJsonBtn: document.getElementById('export-json-btn'),
     exportGeojsonBtn: document.getElementById('export-geojson-btn'),
     importJsonFile: document.getElementById('import-json-file'),
-    resetDefaultsBtn: document.getElementById('reset-defaults-btn'),
 
     themeToggle: document.getElementById('theme-toggle'),
     toastRegion: document.getElementById('toast-region')
   };
 
   /* --------------------------------------------------------------------------
-     Utilities: Escaping, Validation, Storage, Toasts
+     Utilities: Escaping, Validation, Encoding, Toasts
      -------------------------------------------------------------------------- */
 
   function escapeHtml(str) {
@@ -153,6 +195,16 @@
     return '';
   }
 
+  function utf8ToBase64(str) {
+    const bytes = new TextEncoder().encode(str);
+    let binary = '';
+    const chunkSize = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+    }
+    return btoa(binary);
+  }
+
   function getCategory(catId) {
     return CATEGORIES[catId] || CATEGORIES.archaeological;
   }
@@ -163,7 +215,7 @@
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/(^-|-$)/g, '')
       .slice(0, 32);
-    return `custom-${slug || 'heritage'}-${Date.now().toString(36)}`;
+    return `${slug || 'heritage'}-${Date.now().toString(36)}`;
   }
 
   function formatCoords(lat, lng) {
@@ -179,34 +231,7 @@
       toast.style.opacity = '0';
       toast.style.transition = 'opacity 0.25s ease';
       setTimeout(() => toast.remove(), 260);
-    }, 3200);
-  }
-
-  function loadSites() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) {
-        return DEFAULT_SITES.map(s => ({ ...s }));
-      }
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed.filter(isValidSiteObject);
-      }
-    } catch (err) {
-      console.warn('Could not load saved sites from localStorage:', err);
-    }
-    return DEFAULT_SITES.map(s => ({ ...s }));
-  }
-
-  function saveSites() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.sites));
-      return true;
-    } catch (err) {
-      console.error('Failed to save sites:', err);
-      showToast('Storage full — try removing large uploaded photos.', true);
-      return false;
-    }
+    }, 3600);
   }
 
   function isValidSiteObject(obj) {
@@ -218,6 +243,329 @@
       Number.isFinite(Number(obj.lat)) &&
       Number.isFinite(Number(obj.lng))
     );
+  }
+
+  function normalizeSite(item) {
+    return {
+      id: String(item.id || generateId(item.name)).trim(),
+      name: String(item.name).trim(),
+      georgianName: String(item.georgianName || '').trim(),
+      category: CATEGORIES[item.category] ? item.category : 'archaeological',
+      era: String(item.era || 'Historical').trim(),
+      periodBucket: item.periodBucket || 'other',
+      condition: String(item.condition || 'Preserved Structure').trim(),
+      area: String(item.area || 'Borjomi Municipality').trim(),
+      lat: Number(Number(item.lat).toFixed(5)),
+      lng: Number(Number(item.lng).toFixed(5)),
+      summary: String(item.summary || '').trim(),
+      description: String(item.description || item.summary || '').trim(),
+      highlights: Array.isArray(item.highlights)
+        ? item.highlights.map(h => String(h).trim()).filter(Boolean)
+        : [],
+      accessNotes: String(item.accessNotes || '').trim(),
+      imageUrl: sanitizeImageUrl(item.imageUrl)
+    };
+  }
+
+  function cloneSites(list) {
+    return list.map(s => ({
+      ...s,
+      highlights: Array.isArray(s.highlights) ? [...s.highlights] : []
+    }));
+  }
+
+  function computeHasPendingChanges() {
+    return JSON.stringify(state.sites) !== JSON.stringify(state.publishedSites);
+  }
+
+  /* --------------------------------------------------------------------------
+     Loading Public Registry (sites.json with offline fallback)
+     -------------------------------------------------------------------------- */
+
+  async function loadPublishedSites() {
+    if (location.protocol !== 'file:') {
+      try {
+        const res = await fetch(`./${SITES_PATH}?v=${Date.now()}`, { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          const list = Array.isArray(data) ? data : data.sites;
+          if (Array.isArray(list) && list.length > 0) {
+            return list.filter(isValidSiteObject).map(normalizeSite);
+          }
+        }
+      } catch (err) {
+        console.warn('Could not fetch sites.json, using embedded defaults:', err);
+      }
+    }
+    return DEFAULT_SITES.map(normalizeSite);
+  }
+
+  /* --------------------------------------------------------------------------
+     Curator Authentication & Direct GitHub Publishing
+     -------------------------------------------------------------------------- */
+
+  function getSavedToken() {
+    return sessionStorage.getItem(TOKEN_SESSION_KEY) || localStorage.getItem(TOKEN_LOCAL_KEY) || '';
+  }
+
+  function clearSavedTokens() {
+    sessionStorage.removeItem(TOKEN_SESSION_KEY);
+    localStorage.removeItem(TOKEN_LOCAL_KEY);
+  }
+
+  function saveCuratorDraft() {
+    if (!state.isCurator) return;
+    state.hasPendingChanges = computeHasPendingChanges();
+    try {
+      if (state.hasPendingChanges) {
+        localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(state.sites));
+      } else {
+        localStorage.removeItem(DRAFT_STORAGE_KEY);
+      }
+    } catch {
+      showToast('Browser draft storage full — publish your changes to GitHub now.', true);
+    }
+    updateCuratorUI();
+  }
+
+  function restoreCuratorDraftIfPresent() {
+    try {
+      const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        state.sites = parsed.filter(isValidSiteObject).map(normalizeSite);
+        state.hasPendingChanges = computeHasPendingChanges();
+      }
+    } catch {
+      localStorage.removeItem(DRAFT_STORAGE_KEY);
+    }
+  }
+
+  async function verifyGitHubToken(token) {
+    const headers = {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28'
+    };
+
+    const repoRes = await fetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}`, { headers });
+    if (repoRes.status === 401) {
+      throw new Error('Invalid or expired GitHub token.');
+    }
+    if (!repoRes.ok) {
+      throw new Error(`Could not verify access to ${GITHUB_OWNER}/${GITHUB_REPO} (HTTP ${repoRes.status}).`);
+    }
+
+    const repoData = await repoRes.json();
+    if (!repoData.permissions || !repoData.permissions.push) {
+      throw new Error(`This token does not have write (Contents: Read & write) permission to ${GITHUB_OWNER}/${GITHUB_REPO}.`);
+    }
+
+    let username = GITHUB_OWNER;
+    try {
+      const userRes = await fetch('https://api.github.com/user', { headers });
+      if (userRes.ok) {
+        const userData = await userRes.json();
+        if (userData && userData.login) username = userData.login;
+      }
+    } catch {
+      // Fine-grained tokens without user read scope still work for repo contents
+    }
+
+    return { username };
+  }
+
+  function unlockCurator({ mode, username, token = '' }) {
+    state.isCurator = true;
+    state.curatorModeType = mode;
+    state.curatorUser = username;
+    state.curatorToken = token;
+
+    document.body.classList.add('is-curator');
+    restoreCuratorDraftIfPresent();
+    updateCuratorUI();
+    renderAll();
+
+    if (state.selectedId) {
+      const current = state.sites.find(s => s.id === state.selectedId);
+      if (current) renderDetailPanel(current);
+    }
+    if (map) {
+      setTimeout(() => map.invalidateSize(), 60);
+    }
+  }
+
+  function signOutCurator() {
+    if (state.hasPendingChanges) {
+      const proceed = window.confirm('You have unpublished changes in your curator draft. Sign out anyway? (Your draft stays saved locally until published or discarded.)');
+      if (!proceed) return;
+    }
+
+    clearSavedTokens();
+    setDropPinMode(false, false);
+
+    state.isCurator = false;
+    state.curatorModeType = null;
+    state.curatorUser = '';
+    state.curatorToken = '';
+    state.sites = cloneSites(state.publishedSites);
+    state.hasPendingChanges = false;
+
+    document.body.classList.remove('is-curator');
+    updateCuratorUI();
+    renderAll();
+
+    if (state.selectedId) {
+      const current = state.sites.find(s => s.id === state.selectedId);
+      if (current) {
+        renderDetailPanel(current);
+      } else {
+        closeDetailPanel();
+      }
+    }
+    if (map) {
+      setTimeout(() => map.invalidateSize(), 60);
+    }
+    showToast('Signed out of Curator Mode.');
+  }
+
+  function updateCuratorUI() {
+    if (!state.isCurator) {
+      dom.curatorBtnLabel.textContent = 'Curator';
+      dom.curatorAuthBtn.title = 'Curator Sign-In (Owner Only)';
+      dom.unsavedCountBadge.classList.add('hidden');
+      return;
+    }
+
+    const isLocalPreview = state.curatorModeType === 'local-preview';
+    dom.curatorBtnLabel.textContent = isLocalPreview ? 'Local Preview' : `@${state.curatorUser}`;
+    dom.curatorAuthBtn.title = 'Curator Mode Active';
+    dom.curatorIdentity.textContent = isLocalPreview
+      ? 'Local Preview Mode'
+      : `Curator (@${state.curatorUser})`;
+
+    dom.curatorBar.classList.toggle('has-changes', state.hasPendingChanges);
+    dom.discardDraftBtn.classList.toggle('hidden', !state.hasPendingChanges || state.isPublishing);
+    dom.unsavedCountBadge.classList.toggle('hidden', !state.hasPendingChanges);
+
+    if (state.isPublishing) {
+      dom.curatorDirtyStatus.textContent = 'Publishing sites.json to GitHub…';
+      dom.publishLiveBtn.disabled = true;
+      dom.publishBtnLabel.textContent = 'Publishing…';
+    } else if (state.hasPendingChanges) {
+      dom.curatorDirtyStatus.textContent = isLocalPreview
+        ? 'Draft edits saved locally (sign in with GitHub token to publish live)'
+        : 'Unpublished edits — click Publish Live to update the public map';
+      dom.publishLiveBtn.disabled = false;
+      dom.publishBtnLabel.textContent = isLocalPreview ? 'Download sites.json' : 'Publish Live';
+    } else {
+      dom.curatorDirtyStatus.textContent = isLocalPreview
+        ? 'No local draft edits yet'
+        : 'All heritage sites match live borjomi-heritage.github.io';
+      dom.publishLiveBtn.disabled = true;
+      dom.publishBtnLabel.textContent = 'Published';
+    }
+  }
+
+  async function publishToGitHub() {
+    if (!state.isCurator || state.isPublishing) return;
+
+    if (state.curatorModeType === 'local-preview') {
+      exportJson();
+      return;
+    }
+    if (!state.curatorToken) {
+      showToast('Please sign in with your GitHub Curator Token first.', true);
+      return;
+    }
+
+    state.isPublishing = true;
+    updateCuratorUI();
+
+    const apiUrl = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${SITES_PATH}`;
+    const headers = {
+      Authorization: `Bearer ${state.curatorToken}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'Content-Type': 'application/json'
+    };
+
+    try {
+      // 1. Fetch current SHA of sites.json (if it already exists)
+      let currentSha = undefined;
+      const getRes = await fetch(`${apiUrl}?ref=${GITHUB_BRANCH}&t=${Date.now()}`, { headers, cache: 'no-store' });
+      if (getRes.ok) {
+        const fileMeta = await getRes.json();
+        currentSha = fileMeta.sha;
+      } else if (getRes.status !== 404) {
+        throw new Error(`Could not read ${SITES_PATH} on GitHub (HTTP ${getRes.status}).`);
+      }
+
+      // 2. Commit updated sites.json directly to main
+      const cleanSites = state.sites.map(normalizeSite);
+      const jsonContent = JSON.stringify(cleanSites, null, 2) + '\n';
+      const payload = {
+        message: `Update Borjomi heritage sites (${cleanSites.length} monuments)`,
+        content: utf8ToBase64(jsonContent),
+        branch: GITHUB_BRANCH
+      };
+      if (currentSha) payload.sha = currentSha;
+
+      const putRes = await fetch(apiUrl, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify(payload)
+      });
+
+      if (!putRes.ok) {
+        const errData = await putRes.json().catch(() => ({}));
+        throw new Error(errData.message || `GitHub rejected the publish (HTTP ${putRes.status}).`);
+      }
+
+      state.publishedSites = cloneSites(cleanSites);
+      state.sites = cloneSites(cleanSites);
+      state.hasPendingChanges = false;
+      localStorage.removeItem(DRAFT_STORAGE_KEY);
+      showToast('Published live! GitHub Pages updates for everyone in ~30–60 seconds.');
+    } catch (err) {
+      console.error('Publish failed:', err);
+      showToast(err.message || 'Publish failed. Check your Curator token.', true);
+    } finally {
+      state.isPublishing = false;
+      updateCuratorUI();
+      renderAll();
+    }
+  }
+
+  function discardCuratorDraft() {
+    if (!state.isCurator || !state.hasPendingChanges) return;
+    const ok = window.confirm('Discard all unpublished changes and revert to the live published map?');
+    if (!ok) return;
+
+    state.sites = cloneSites(state.publishedSites);
+    state.hasPendingChanges = false;
+    localStorage.removeItem(DRAFT_STORAGE_KEY);
+    updateCuratorUI();
+    renderAll();
+
+    if (state.selectedId) {
+      const stillThere = state.sites.find(s => s.id === state.selectedId);
+      if (stillThere) renderDetailPanel(stillThere);
+      else closeDetailPanel();
+    }
+    showToast('Reverted to live published heritage sites.');
+  }
+
+  async function tryAutoRestoreCuratorSession() {
+    const saved = getSavedToken();
+    if (!saved) return;
+    try {
+      const { username } = await verifyGitHubToken(saved);
+      unlockCurator({ mode: 'github', username, token: saved });
+    } catch {
+      clearSavedTokens();
+    }
   }
 
   /* --------------------------------------------------------------------------
@@ -269,7 +617,7 @@
     });
 
     map.on('click', (e) => {
-      if (!state.dropPinMode) return;
+      if (!state.isCurator || !state.dropPinMode) return;
       handleMapPinPick(e.latlng.lat, e.latlng.lng);
     });
   }
@@ -294,8 +642,6 @@
 
   function createPinIcon(site, isSelected) {
     const cat = getCategory(site.category);
-    const starBadge = site.isCustom ? `<span class="heritage-pin-star" title="Added by you">★</span>` : '';
-    // Extract inner paths of category SVG and embed directly inside the pin SVG so Leaflet CSS can never hide it
     const innerIconPaths = cat.iconSvg
       .replace(/^<svg[^>]*>/i, '')
       .replace(/<\/svg>\s*$/i, '');
@@ -310,7 +656,6 @@
             ${innerIconPaths}
           </svg>
         </svg>
-        ${starBadge}
       </div>
     `;
 
@@ -326,7 +671,6 @@
   function renderMarkers(filteredSites) {
     if (!map) return;
 
-    // Clear previous markers
     markersById.forEach(marker => map.removeLayer(marker));
     markersById.clear();
 
@@ -334,7 +678,7 @@
       const isSelected = site.id === state.selectedId;
       const marker = L.marker([site.lat, site.lng], {
         icon: createPinIcon(site, isSelected),
-        zIndexOffset: isSelected ? 800 : (site.isCustom ? 200 : 0),
+        zIndexOffset: isSelected ? 800 : 0,
         title: site.name
       });
 
@@ -384,9 +728,6 @@
         return false;
       }
       if (state.eraFilter !== 'all' && (site.periodBucket || 'other') !== state.eraFilter) {
-        return false;
-      }
-      if (state.customOnly && !site.isCustom) {
         return false;
       }
       if (q) {
@@ -443,8 +784,7 @@
     const hasFilters = Boolean(
       state.searchQuery.trim() ||
       state.activeCategories.size > 0 ||
-      state.eraFilter !== 'all' ||
-      state.customOnly
+      state.eraFilter !== 'all'
     );
     dom.resetFiltersBtn.classList.toggle('hidden', !hasFilters);
     dom.clearSearchBtn.classList.toggle('hidden', !state.searchQuery);
@@ -455,10 +795,6 @@
       ? `Showing all ${total} heritage sites`
       : `Showing ${shown} of ${total} sites`;
 
-    const customCount = state.sites.filter(s => s.isCustom).length;
-    dom.customCountBadge.textContent = `${customCount} added by you`;
-    dom.customCountBadge.classList.toggle('hidden', customCount === 0);
-
     dom.siteList.innerHTML = '';
 
     if (filteredSites.length === 0) {
@@ -466,14 +802,22 @@
       empty.className = 'empty-state';
       empty.innerHTML = `
         <h3>No Matching Monuments</h3>
-        <p>Try clearing a filter, or add a new Borjomi cultural heritage site to the atlas.</p>
+        <p>${state.isCurator
+          ? 'Try clearing a filter, or add a new Borjomi heritage site to the registry.'
+          : 'Try clearing or adjusting your search and category filters.'}</p>
       `;
-      const addBtn = document.createElement('button');
-      addBtn.type = 'button';
-      addBtn.className = 'btn btn-primary';
-      addBtn.textContent = '+ Add Heritage Site';
-      addBtn.addEventListener('click', () => openSiteDialog());
-      empty.appendChild(addBtn);
+      const actionBtn = document.createElement('button');
+      actionBtn.type = 'button';
+      actionBtn.className = state.isCurator ? 'btn btn-primary' : 'btn btn-secondary';
+      actionBtn.textContent = state.isCurator ? '+ Add Heritage Site' : 'Reset Filters';
+      actionBtn.addEventListener('click', () => {
+        if (state.isCurator) {
+          openSiteDialog();
+        } else {
+          resetFilters();
+        }
+      });
+      empty.appendChild(actionBtn);
       dom.siteList.appendChild(empty);
       return;
     }
@@ -497,9 +841,7 @@
         <p class="site-card-summary">${escapeHtml(site.summary || site.description || '')}</p>
         <div class="site-card-footer">
           <span>${escapeHtml(site.area || 'Borjomi Municipality')}</span>
-          ${site.isCustom
-            ? `<span class="user-pill">★ User Added</span>`
-            : `<span>${escapeHtml(site.condition || '')}</span>`}
+          <span>${escapeHtml(site.condition || '')}</span>
         </div>
       `;
 
@@ -510,6 +852,15 @@
 
       dom.siteList.appendChild(card);
     });
+  }
+
+  function resetFilters() {
+    state.searchQuery = '';
+    state.activeCategories.clear();
+    state.eraFilter = 'all';
+    dom.searchInput.value = '';
+    dom.eraFilter.value = 'all';
+    renderAll();
   }
 
   function renderAll() {
@@ -547,7 +898,6 @@
       }
     }
 
-    // Scroll matching card into view gently
     const activeCard = dom.siteList.querySelector(`[data-site-id="${CSS.escape(siteId)}"]`);
     if (activeCard) {
       activeCard.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -567,7 +917,6 @@
           <div class="detail-hero-overlay">
             <div class="detail-badge-row">
               <span class="detail-cat-badge">${cat.iconSvg}<span>${escapeHtml(cat.label)}</span></span>
-              ${site.isCustom ? `<span class="detail-cat-badge">★ Added by You</span>` : ''}
             </div>
             <h2>${escapeHtml(site.name)}</h2>
             ${site.georgianName ? `<p class="detail-hero-ka" lang="ka">${escapeHtml(site.georgianName)}</p>` : ''}
@@ -583,12 +932,21 @@
           </svg>
           <div class="detail-badge-row">
             <span class="detail-cat-badge">${cat.iconSvg}<span>${escapeHtml(cat.label)}</span></span>
-            ${site.isCustom ? `<span class="detail-cat-badge">★ Added by You</span>` : ''}
           </div>
           <h2>${escapeHtml(site.name)}</h2>
           ${site.georgianName ? `<p class="detail-hero-ka" lang="ka">${escapeHtml(site.georgianName)}</p>` : ''}
         </div>
       `;
+
+    // Edit & Delete controls are ONLY rendered in Curator Mode
+    const curatorActionsMarkup = state.isCurator
+      ? `
+        <div class="detail-actions curator-only">
+          <button type="button" id="detail-edit-btn" class="btn btn-secondary">Edit Details</button>
+          <button type="button" id="detail-delete-btn" class="btn btn-danger-outline">Delete Site</button>
+        </div>
+      `
+      : '';
 
     dom.detailContent.innerHTML = `
       ${heroMarkup}
@@ -619,7 +977,7 @@
 
         ${highlights.length > 0 ? `
           <div class="detail-section">
-            <h3>Architectural & Cultural Highlights</h3>
+            <h3>Architectural &amp; Cultural Highlights</h3>
             <ul class="highlights-list">
               ${highlights.map(h => `<li>${escapeHtml(h)}</li>`).join('')}
             </ul>
@@ -628,7 +986,7 @@
 
         ${site.accessNotes ? `
           <div class="detail-section">
-            <h3>Access & Visiting Notes</h3>
+            <h3>Access &amp; Visiting Notes</h3>
             <div class="access-box">${escapeHtml(site.accessNotes)}</div>
           </div>
         ` : ''}
@@ -641,16 +999,12 @@
           </div>
         </div>
 
-        <div class="detail-actions">
-          <button type="button" id="detail-edit-btn" class="btn btn-secondary">Edit Details</button>
-          <button type="button" id="detail-delete-btn" class="btn btn-danger-outline">Delete Site</button>
-        </div>
+        ${curatorActionsMarkup}
       </div>
     `;
 
     dom.detailPanel.classList.remove('hidden');
 
-    // Bind detail actions
     const copyBtn = document.getElementById('copy-coords-btn');
     if (copyBtn) {
       copyBtn.addEventListener('click', async () => {
@@ -664,13 +1018,12 @@
       });
     }
 
-    document.getElementById('detail-edit-btn').addEventListener('click', () => {
-      openSiteDialog({ editSite: site });
-    });
-
-    document.getElementById('detail-delete-btn').addEventListener('click', () => {
-      handleDeleteSite(site);
-    });
+    if (state.isCurator) {
+      const editBtn = document.getElementById('detail-edit-btn');
+      const deleteBtn = document.getElementById('detail-delete-btn');
+      if (editBtn) editBtn.addEventListener('click', () => openSiteDialog({ editSite: site }));
+      if (deleteBtn) deleteBtn.addEventListener('click', () => handleDeleteSite(site));
+    }
   }
 
   function closeDetailPanel() {
@@ -680,10 +1033,12 @@
   }
 
   /* --------------------------------------------------------------------------
-     Drop-Pin Placement Mode
+     Drop-Pin Placement Mode (Curator Only)
      -------------------------------------------------------------------------- */
 
   function setDropPinMode(active, returningToDialog = false) {
+    if (active && !state.isCurator) return;
+
     state.dropPinMode = active;
     state.returningToDialog = returningToDialog;
 
@@ -703,6 +1058,8 @@
   }
 
   function handleMapPinPick(lat, lng) {
+    if (!state.isCurator) return;
+
     const roundedLat = Number(lat.toFixed(5));
     const roundedLng = Number(lng.toFixed(5));
 
@@ -731,17 +1088,19 @@
   }
 
   /* --------------------------------------------------------------------------
-     Add / Edit Heritage Site Dialog
+     Add / Edit Heritage Site Dialog (Curator Only)
      -------------------------------------------------------------------------- */
 
   function openSiteDialog({ editSite = null, presetCoords = null } = {}) {
+    if (!state.isCurator) return;
+
     dom.formErrorBanner.classList.add('hidden');
     dom.formErrorBanner.textContent = '';
     state.uploadedImageDataUrl = '';
 
     if (editSite) {
       dom.dialogTitle.textContent = 'Edit Heritage Site';
-      dom.saveSiteBtn.textContent = 'Update Heritage Site';
+      dom.saveSiteBtn.textContent = 'Update Draft';
       dom.fieldId.value = editSite.id;
       dom.fieldName.value = editSite.name || '';
       dom.fieldGeorgian.value = editSite.georgianName || '';
@@ -763,16 +1122,13 @@
         showPhotoPreview(editSite.imageUrl);
       } else {
         dom.fieldImageUrl.value = editSite.imageUrl || '';
-        if (editSite.imageUrl) {
-          showPhotoPreview(editSite.imageUrl);
-        } else {
-          hidePhotoPreview();
-        }
+        if (editSite.imageUrl) showPhotoPreview(editSite.imageUrl);
+        else hidePhotoPreview();
       }
     } else {
       dom.siteForm.reset();
       dom.dialogTitle.textContent = 'Add Cultural Heritage Site';
-      dom.saveSiteBtn.textContent = 'Save to Borjomi Atlas';
+      dom.saveSiteBtn.textContent = 'Save to Draft';
       dom.fieldId.value = '';
       hidePhotoPreview();
 
@@ -810,6 +1166,7 @@
   }
 
   function handleImageUpload(file) {
+    if (!state.isCurator) return;
     if (!file || !file.type.startsWith('image/')) {
       showToast('Please select a valid image file.', true);
       return;
@@ -818,18 +1175,18 @@
     reader.onload = () => {
       const img = new Image();
       img.onload = () => {
-        const maxW = 900;
+        const maxW = 720;
         const scale = Math.min(1, maxW / img.width);
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(img.width * scale);
         canvas.height = Math.round(img.height * scale);
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        const compressed = canvas.toDataURL('image/jpeg', 0.78);
+        const compressed = canvas.toDataURL('image/jpeg', 0.72);
         state.uploadedImageDataUrl = compressed;
         dom.fieldImageUrl.value = '';
         showPhotoPreview(compressed);
-        showToast('Photo ready to save.');
+        showToast('Photo compressed and ready to publish.');
       };
       img.src = reader.result;
     };
@@ -838,6 +1195,8 @@
 
   function handleFormSubmit(e) {
     e.preventDefault();
+    if (!state.isCurator) return;
+
     dom.formErrorBanner.classList.add('hidden');
 
     const name = dom.fieldName.value.trim();
@@ -872,24 +1231,23 @@
     const existingId = dom.fieldId.value.trim();
     const existingIndex = existingId ? state.sites.findIndex(s => s.id === existingId) : -1;
 
-    const record = {
+    const record = normalizeSite({
       id: existingIndex >= 0 ? existingId : generateId(name),
       name,
       georgianName: dom.fieldGeorgian.value.trim(),
-      category: CATEGORIES[dom.fieldCategory.value] ? dom.fieldCategory.value : 'archaeological',
+      category: dom.fieldCategory.value,
       era: dom.fieldEra.value.trim() || 'Historical',
       periodBucket: dom.fieldPeriod.value || 'other',
       condition: dom.fieldCondition.value || 'Preserved Structure',
       area: dom.fieldArea.value.trim() || 'Borjomi Municipality',
-      lat: Number(lat.toFixed(5)),
-      lng: Number(lng.toFixed(5)),
+      lat,
+      lng,
       summary,
       description: dom.fieldDescription.value.trim() || summary,
       highlights,
       accessNotes: dom.fieldAccess.value.trim(),
-      imageUrl: finalImageUrl,
-      isCustom: existingIndex >= 0 ? state.sites[existingIndex].isCustom : true
-    };
+      imageUrl: finalImageUrl
+    });
 
     if (existingIndex >= 0) {
       state.sites[existingIndex] = record;
@@ -897,9 +1255,8 @@
       state.sites.unshift(record);
     }
 
-    if (!saveSites()) return;
+    saveCuratorDraft();
 
-    // Ensure the new/updated site is visible even if filters were active
     if (state.activeCategories.size > 0 && !state.activeCategories.has(record.category)) {
       state.activeCategories.add(record.category);
     }
@@ -919,7 +1276,9 @@
     }
 
     selectSite(record.id, true);
-    showToast(existingIndex >= 0 ? `Updated "${record.name}"` : `Added "${record.name}" to the Borjomi Atlas!`);
+    showToast(existingIndex >= 0
+      ? `Updated "${record.name}" — click Publish Live when ready.`
+      : `Added "${record.name}" — click Publish Live to make it public.`);
   }
 
   function showFormError(msg) {
@@ -928,17 +1287,18 @@
   }
 
   function handleDeleteSite(site) {
-    const confirmed = window.confirm(`Remove "${site.name}" from your Borjomi Heritage Atlas?`);
+    if (!state.isCurator) return;
+    const confirmed = window.confirm(`Remove "${site.name}" from the Borjomi Heritage Atlas?`);
     if (!confirmed) return;
 
     state.sites = state.sites.filter(s => s.id !== site.id);
-    saveSites();
+    saveCuratorDraft();
     closeDetailPanel();
-    showToast(`Removed "${site.name}"`);
+    showToast(`Removed "${site.name}" — click Publish Live to update the public map.`);
   }
 
   /* --------------------------------------------------------------------------
-     Export / Import / Reset Data Tools
+     Curator Export / Import Backup Tools
      -------------------------------------------------------------------------- */
 
   function downloadFile(content, filename, mimeType) {
@@ -954,16 +1314,14 @@
   }
 
   function exportJson() {
-    const payload = {
-      atlas: 'Borjomi Heritage Atlas',
-      exportedAt: new Date().toISOString(),
-      sites: state.sites
-    };
-    downloadFile(JSON.stringify(payload, null, 2), 'borjomi-heritage-atlas.json', 'application/json');
-    showToast(`Exported ${state.sites.length} heritage sites (JSON).`);
+    if (!state.isCurator) return;
+    const cleanSites = state.sites.map(normalizeSite);
+    downloadFile(JSON.stringify(cleanSites, null, 2) + '\n', 'sites.json', 'application/json');
+    showToast(`Downloaded sites.json (${cleanSites.length} heritage sites).`);
   }
 
   function exportGeoJson() {
+    if (!state.isCurator) return;
     const geojson = {
       type: 'FeatureCollection',
       name: 'Borjomi Cultural Heritage Atlas',
@@ -984,8 +1342,7 @@
           area: site.area || '',
           summary: site.summary || '',
           description: site.description || '',
-          accessNotes: site.accessNotes || '',
-          isCustom: Boolean(site.isCustom)
+          accessNotes: site.accessNotes || ''
         }
       }))
     };
@@ -994,14 +1351,14 @@
   }
 
   function handleImportJson(file) {
-    if (!file) return;
+    if (!state.isCurator || !file) return;
     const reader = new FileReader();
     reader.onload = () => {
       try {
         const parsed = JSON.parse(reader.result);
         const incoming = Array.isArray(parsed) ? parsed : parsed.sites;
         if (!Array.isArray(incoming)) {
-          throw new Error('JSON must contain a sites array.');
+          throw new Error('JSON must contain an array of heritage sites.');
         }
 
         let addedCount = 0;
@@ -1009,53 +1366,28 @@
 
         incoming.forEach(item => {
           if (!isValidSiteObject(item)) return;
-          const id = item.id && !existingIds.has(item.id) ? String(item.id) : generateId(item.name);
-          if (existingIds.has(item.id)) return; // avoid exact duplicate IDs
-
-          state.sites.unshift({
-            id,
-            name: String(item.name).trim(),
-            georgianName: String(item.georgianName || '').trim(),
-            category: CATEGORIES[item.category] ? item.category : 'archaeological',
-            era: String(item.era || 'Historical').trim(),
-            periodBucket: item.periodBucket || 'other',
-            condition: String(item.condition || 'Preserved Structure').trim(),
-            area: String(item.area || 'Borjomi Municipality').trim(),
-            lat: Number(item.lat),
-            lng: Number(item.lng),
-            summary: String(item.summary || '').trim(),
-            description: String(item.description || item.summary || '').trim(),
-            highlights: Array.isArray(item.highlights) ? item.highlights.map(String) : [],
-            accessNotes: String(item.accessNotes || '').trim(),
-            imageUrl: sanitizeImageUrl(item.imageUrl),
-            isCustom: item.isCustom !== false
+          if (item.id && existingIds.has(item.id)) return;
+          const normalized = normalizeSite({
+            ...item,
+            id: item.id && !existingIds.has(item.id) ? item.id : generateId(item.name)
           });
-          existingIds.add(id);
+          state.sites.unshift(normalized);
+          existingIds.add(normalized.id);
           addedCount++;
         });
 
-        saveSites();
+        saveCuratorDraft();
         renderAll();
         dom.dataDialog.close();
-        showToast(addedCount > 0 ? `Imported ${addedCount} new heritage site(s)!` : 'All sites in that file were already on your map.');
-      } catch (err) {
+        showToast(addedCount > 0
+          ? `Imported ${addedCount} site(s) into draft — click Publish Live when ready.`
+          : 'All sites in that file are already in the registry.');
+      } catch {
         showToast('Could not import file — invalid JSON format.', true);
       }
       dom.importJsonFile.value = '';
     };
     reader.readAsText(file);
-  }
-
-  function resetToDefaults() {
-    const ok = window.confirm('Restore the 17 original curated Borjomi heritage landmarks and clear custom additions?');
-    if (!ok) return;
-    state.sites = DEFAULT_SITES.map(s => ({ ...s }));
-    localStorage.removeItem(STORAGE_KEY);
-    closeDetailPanel();
-    dom.dataDialog.close();
-    renderAll();
-    fitMapToSites(state.sites);
-    showToast('Restored curated Borjomi Heritage defaults.');
   }
 
   /* --------------------------------------------------------------------------
@@ -1105,21 +1437,7 @@
       renderAll();
     });
 
-    dom.customOnlyFilter.addEventListener('change', (e) => {
-      state.customOnly = e.target.checked;
-      renderAll();
-    });
-
-    dom.resetFiltersBtn.addEventListener('click', () => {
-      state.searchQuery = '';
-      state.activeCategories.clear();
-      state.eraFilter = 'all';
-      state.customOnly = false;
-      dom.searchInput.value = '';
-      dom.eraFilter.value = 'all';
-      dom.customOnlyFilter.checked = false;
-      renderAll();
-    });
+    dom.resetFiltersBtn.addEventListener('click', resetFilters);
 
     dom.basemapBtns.forEach(btn => {
       btn.addEventListener('click', () => setBasemap(btn.dataset.basemap));
@@ -1130,17 +1448,86 @@
       if (map) map.flyTo(BORJOMI_CENTER, BORJOMI_ZOOM, { duration: 0.65 });
     });
 
+    // Curator Auth Modal
+    dom.curatorAuthBtn.addEventListener('click', () => {
+      if (state.isCurator) {
+        signOutCurator();
+        return;
+      }
+      dom.curatorErrorBanner.classList.add('hidden');
+      dom.curatorTokenInput.value = '';
+      dom.localPreviewBox.classList.toggle('hidden', !IS_LOCAL_ENV);
+      dom.curatorDialog.showModal();
+      dom.curatorTokenInput.focus();
+    });
+
+    dom.closeCuratorDialogBtn.addEventListener('click', () => dom.curatorDialog.close());
+    dom.cancelCuratorDialogBtn.addEventListener('click', () => dom.curatorDialog.close());
+    enableBackdropLightDismiss(dom.curatorDialog);
+
+    dom.curatorForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      dom.curatorErrorBanner.classList.add('hidden');
+
+      const token = dom.curatorTokenInput.value.trim();
+      if (!token) {
+        dom.curatorErrorBanner.textContent = 'Please paste your GitHub Personal Access Token.';
+        dom.curatorErrorBanner.classList.remove('hidden');
+        return;
+      }
+
+      dom.verifyCuratorBtn.disabled = true;
+      dom.verifyCuratorBtn.textContent = 'Verifying…';
+
+      try {
+        const { username } = await verifyGitHubToken(token);
+        clearSavedTokens();
+        if (dom.curatorRemember.checked) {
+          localStorage.setItem(TOKEN_LOCAL_KEY, token);
+        } else {
+          sessionStorage.setItem(TOKEN_SESSION_KEY, token);
+        }
+        dom.curatorTokenInput.value = '';
+        dom.curatorDialog.close();
+        unlockCurator({ mode: 'github', username, token });
+        showToast(`Curator Mode unlocked for @${username}.`);
+      } catch (err) {
+        dom.curatorErrorBanner.textContent = err.message || 'Verification failed.';
+        dom.curatorErrorBanner.classList.remove('hidden');
+      } finally {
+        dom.verifyCuratorBtn.disabled = false;
+        dom.verifyCuratorBtn.textContent = 'Verify & Unlock';
+      }
+    });
+
+    if (dom.localCuratorBtn) {
+      dom.localCuratorBtn.addEventListener('click', () => {
+        if (!IS_LOCAL_ENV) return;
+        dom.curatorDialog.close();
+        unlockCurator({ mode: 'local-preview', username: 'local' });
+        showToast('Local Preview Curator Mode unlocked.');
+      });
+    }
+
+    // Curator Bar Actions
+    dom.publishLiveBtn.addEventListener('click', publishToGitHub);
+    dom.discardDraftBtn.addEventListener('click', discardCuratorDraft);
+    dom.curatorSignoutBtn.addEventListener('click', signOutCurator);
+
+    // Curator Editing Controls
     dom.dropPinBtn.addEventListener('click', () => {
+      if (!state.isCurator) return;
       setDropPinMode(!state.dropPinMode, false);
     });
 
     dom.cancelDropPinBtn.addEventListener('click', () => {
       const shouldReopen = state.returningToDialog;
       setDropPinMode(false, false);
-      if (shouldReopen) dom.siteDialog.showModal();
+      if (shouldReopen && state.isCurator) dom.siteDialog.showModal();
     });
 
     dom.addSiteBtn.addEventListener('click', () => {
+      if (!state.isCurator) return;
       setDropPinMode(false, false);
       openSiteDialog();
     });
@@ -1152,23 +1539,19 @@
     dom.closeSiteDialogBtn.addEventListener('click', () => dom.siteDialog.close());
     dom.cancelSiteDialogBtn.addEventListener('click', () => dom.siteDialog.close());
     dom.pickOnMapBtn.addEventListener('click', () => {
+      if (!state.isCurator) return;
       dom.siteDialog.close();
       setDropPinMode(true, true);
     });
 
     dom.fieldImageUrl.addEventListener('input', () => {
       state.uploadedImageDataUrl = '';
-      if (dom.fieldImageUrl.value.trim()) {
-        showPhotoPreview(dom.fieldImageUrl.value.trim());
-      } else {
-        hidePhotoPreview();
-      }
+      if (dom.fieldImageUrl.value.trim()) showPhotoPreview(dom.fieldImageUrl.value.trim());
+      else hidePhotoPreview();
     });
 
     dom.fieldImageFile.addEventListener('change', (e) => {
-      if (e.target.files && e.target.files[0]) {
-        handleImageUpload(e.target.files[0]);
-      }
+      if (e.target.files && e.target.files[0]) handleImageUpload(e.target.files[0]);
     });
 
     dom.removePhotoBtn.addEventListener('click', () => {
@@ -1179,41 +1562,48 @@
 
     enableBackdropLightDismiss(dom.siteDialog);
 
-    // Data Tools Modal
-    dom.dataToolsBtn.addEventListener('click', () => dom.dataDialog.showModal());
+    // Data Tools Modal (Curator Only)
+    dom.dataToolsBtn.addEventListener('click', () => {
+      if (!state.isCurator) return;
+      dom.dataDialog.showModal();
+    });
     dom.closeDataDialogBtn.addEventListener('click', () => dom.dataDialog.close());
     dom.exportJsonBtn.addEventListener('click', exportJson);
     dom.exportGeojsonBtn.addEventListener('click', exportGeoJson);
     dom.importJsonFile.addEventListener('change', (e) => {
-      if (e.target.files && e.target.files[0]) {
-        handleImportJson(e.target.files[0]);
-      }
+      if (e.target.files && e.target.files[0]) handleImportJson(e.target.files[0]);
     });
-    dom.resetDefaultsBtn.addEventListener('click', resetToDefaults);
     enableBackdropLightDismiss(dom.dataDialog);
 
-    // Keyboard shortcuts
+    // Keyboard Shortcuts
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         if (state.dropPinMode) {
           const shouldReopen = state.returningToDialog;
           setDropPinMode(false, false);
-          if (shouldReopen) dom.siteDialog.showModal();
-        } else if (!dom.siteDialog.open && !dom.dataDialog.open && state.selectedId) {
+          if (shouldReopen && state.isCurator) dom.siteDialog.showModal();
+        } else if (!dom.siteDialog.open && !dom.dataDialog.open && !dom.curatorDialog.open && state.selectedId) {
           closeDetailPanel();
         }
       }
     });
   }
 
-  function init() {
+  async function init() {
     initTheme();
-    state.sites = loadSites();
     initMap();
     bindEvents();
+
+    const loaded = await loadPublishedSites();
+    state.publishedSites = cloneSites(loaded);
+    state.sites = cloneSites(loaded);
     renderAll();
-    // Gently fit all 16 Borjomi sites into view on initial load
+    updateCuratorUI();
+
     setTimeout(() => fitMapToSites(state.sites), 180);
+
+    // Silently restore verified Curator session if owner previously signed in on this browser
+    await tryAutoRestoreCuratorSession();
   }
 
   if (document.readyState === 'loading') {

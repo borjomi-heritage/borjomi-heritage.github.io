@@ -49,18 +49,26 @@
       </div>
 
       <div class="header-actions">
-        <button type="button" id="drop-pin-btn" class="btn btn-secondary" aria-pressed="false" title="Click on the map to place a new heritage site">
+        <!-- Curator-only editing controls (hidden from public visitors) -->
+        <button type="button" id="drop-pin-btn" class="btn btn-secondary curator-only" aria-pressed="false" title="Click on the map to place a new heritage site">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
           <span>Drop Pin on Map</span>
         </button>
 
-        <button type="button" id="add-site-btn" class="btn btn-primary">
+        <button type="button" id="add-site-btn" class="btn btn-primary curator-only">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           <span>Add Heritage Site</span>
         </button>
 
-        <button type="button" id="data-tools-btn" class="icon-btn" title="Export, import, or reset heritage data" aria-label="Export, import, or reset heritage data">
+        <button type="button" id="data-tools-btn" class="icon-btn curator-only" title="Export, import, or download sites.json" aria-label="Export or import heritage data">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </button>
+
+        <!-- Discreet Curator Lock Button -->
+        <button type="button" id="curator-auth-btn" class="btn btn-curator-lock" title="Curator Sign-In (Owner Only)" aria-label="Curator Sign-In">
+          <svg class="lock-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <svg class="lock-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
+          <span id="curator-btn-label">Curator</span>
         </button>
 
         <button type="button" id="theme-toggle" class="icon-btn" title="Switch light or dark atlas theme" aria-label="Switch color theme">
@@ -69,6 +77,24 @@
         </button>
       </div>
     </header>
+
+    <!-- Curator Status & Live Publish Strip (Visible ONLY when authenticated as Curator) -->
+    <div id="curator-bar" class="curator-bar curator-only" role="region" aria-label="Curator publishing bar">
+      <div class="curator-bar-left">
+        <span class="curator-dot" aria-hidden="true"></span>
+        <strong id="curator-identity">Curator Mode</strong>
+        <span class="curator-sep" aria-hidden="true">·</span>
+        <span id="curator-dirty-status">All changes live on GitHub Pages</span>
+      </div>
+      <div class="curator-bar-actions">
+        <button type="button" id="discard-draft-btn" class="btn btn-ghost-light hidden">Discard Changes</button>
+        <button type="button" id="publish-live-btn" class="btn btn-publish" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <span id="publish-btn-label">Published</span>
+        </button>
+        <button type="button" id="curator-signout-btn" class="btn btn-ghost-light">Sign Out</button>
+      </div>
+    </div>
 
     <!-- Main Workspace: Sidebar Catalog + Interactive Map -->
     <div class="workspace">
@@ -90,7 +116,7 @@
             <div id="category-chips" class="category-chips" role="group" aria-label="Filter by heritage category"></div>
           </div>
 
-          <!-- Secondary Filters Row -->
+          <!-- Historical Period Filter -->
           <div class="secondary-filters">
             <label class="select-wrap">
               <span class="sr-only">Filter by era</span>
@@ -103,16 +129,11 @@
                 <option value="other">Other / Unspecified</option>
               </select>
             </label>
-
-            <label class="toggle-chip">
-              <input type="checkbox" id="custom-only-filter">
-              <span>My Added Only</span>
-            </label>
           </div>
 
           <div class="stats-bar" aria-live="polite">
             <span id="site-count-label">Showing 17 heritage sites</span>
-            <span id="custom-count-badge" class="custom-badge hidden">0 added by you</span>
+            <span id="unsaved-count-badge" class="custom-badge hidden">Unsaved edits</span>
           </div>
         </div>
 
@@ -124,7 +145,7 @@
       <main id="map-stage" class="map-stage">
         <div id="map" class="map-canvas" role="application" aria-label="Interactive map of Borjomi cultural heritage sites"></div>
 
-        <!-- Interactive Drop-Pin Banner -->
+        <!-- Interactive Drop-Pin Banner (Curator Only) -->
         <div id="drop-pin-banner" class="drop-pin-banner hidden" role="status" aria-live="polite">
           <div class="drop-pin-pulse" aria-hidden="true"></div>
           <div class="drop-pin-copy">
@@ -155,7 +176,7 @@
           </div>
         </div>
 
-        <!-- Bottom-left Legend & Live Coordinates Readout -->
+        <!-- Bottom-left Live Coordinates Readout -->
         <div class="map-bottom-bar">
           <div id="coords-readout" class="coords-chip" aria-label="Cursor coordinates">
             41.8389° N, 43.3792° E · Borjomi Gorge
@@ -173,12 +194,65 @@
     </div>
   </div>
 
-  <!-- Native Modal Dialog: Add / Edit Heritage Site -->
+  <!-- Native Modal Dialog: Curator Sign-In (GitHub Repository Owner Only) -->
+  <dialog id="curator-dialog" class="atlas-dialog atlas-dialog-sm" closedby="any" aria-labelledby="curator-dialog-title">
+    <form id="curator-form" class="dialog-form" novalidate>
+      <header class="dialog-header">
+        <div>
+          <p class="dialog-eyebrow">Owner Access Only</p>
+          <h2 id="curator-dialog-title">Curator Sign-In</h2>
+        </div>
+        <button type="button" id="close-curator-dialog" class="icon-btn" aria-label="Close dialog">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </header>
+
+      <div class="dialog-body">
+        <p class="dialog-intro">
+          Only the repository owner with write permission to <strong>borjomi-heritage/borjomi-heritage.github.io</strong> can add, edit, delete, and publish heritage sites live for all visitors.
+        </p>
+
+        <div id="curator-error-banner" class="form-error-banner hidden" role="alert"></div>
+
+        <div class="field">
+          <label for="curator-token-input">GitHub Personal Access Token <span class="req">*</span></label>
+          <input type="password" id="curator-token-input" autocomplete="off" spellcheck="false" required placeholder="github_pat_…">
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="curator-remember">
+          <span>Stay signed in on this browser (stored only on your device)</span>
+        </label>
+
+        <details class="token-guide">
+          <summary>How to create your private Curator Token (takes 30 seconds)</summary>
+          <ol>
+            <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">GitHub Fine-Grained Tokens ↗</a> while signed into your owner account.</li>
+            <li>Set <strong>Resource owner</strong> to <code>borjomi-heritage</code> and name it <em>Borjomi Atlas Curator</em>.</li>
+            <li>Under <strong>Repository access</strong>, select <strong>Only select repositories</strong> → <code>borjomi-heritage.github.io</code>.</li>
+            <li>Under <strong>Repository permissions</strong>, set <strong>Contents</strong> to <strong>Read and write</strong>, then click <strong>Generate token</strong> and paste it above.</li>
+          </ol>
+        </details>
+
+        <div id="local-preview-box" class="local-preview-box hidden">
+          <p class="small-muted">Running locally — want to preview Curator Mode without publishing to GitHub?</p>
+          <button type="button" id="local-curator-btn" class="btn btn-secondary">Unlock Local Preview Mode</button>
+        </div>
+      </div>
+
+      <footer class="dialog-footer">
+        <button type="button" id="cancel-curator-dialog" class="btn btn-ghost">Cancel</button>
+        <button type="submit" id="verify-curator-btn" class="btn btn-primary">Verify &amp; Unlock</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Native Modal Dialog: Add / Edit Heritage Site (Curator Only) -->
   <dialog id="site-dialog" class="atlas-dialog" closedby="any" aria-labelledby="dialog-title">
     <form id="site-form" class="dialog-form" novalidate>
       <header class="dialog-header">
         <div>
-          <p class="dialog-eyebrow">Borjomi Heritage Registry</p>
+          <p class="dialog-eyebrow">Curator Registry Editor</p>
           <h2 id="dialog-title">Add Cultural Heritage Site</h2>
         </div>
         <button type="button" id="close-site-dialog" class="icon-btn" aria-label="Close dialog">
@@ -205,12 +279,12 @@
           <div class="field">
             <label for="field-category">Heritage Category <span class="req">*</span></label>
             <select id="field-category" name="category" required>
-              <option value="fortress">Fortresses & Towers</option>
-              <option value="church">Churches & Basilicas</option>
-              <option value="monastery">Monasteries & Ruins</option>
-              <option value="palace">Palaces & Historic Estates</option>
-              <option value="landmark">Bridges & Landmarks</option>
-              <option value="archaeological">Archaeological & Other</option>
+              <option value="fortress">Fortresses &amp; Towers</option>
+              <option value="church">Churches &amp; Basilicas</option>
+              <option value="monastery">Monasteries &amp; Ruins</option>
+              <option value="palace">Palaces &amp; Historic Estates</option>
+              <option value="landmark">Bridges &amp; Landmarks</option>
+              <option value="archaeological">Archaeological &amp; Other</option>
             </select>
           </div>
           <div class="field">
@@ -273,7 +347,7 @@
         </div>
 
         <div class="field">
-          <label for="field-description">Historical & Architectural Description</label>
+          <label for="field-description">Historical &amp; Architectural Description</label>
           <textarea id="field-description" name="description" rows="3" maxlength="2000" placeholder="History, inscriptions, frescoes, defensive purpose, or local legends…"></textarea>
         </div>
 
@@ -307,18 +381,18 @@
 
       <footer class="dialog-footer">
         <button type="button" id="cancel-site-dialog" class="btn btn-ghost">Cancel</button>
-        <button type="submit" id="save-site-btn" class="btn btn-primary">Save to Borjomi Atlas</button>
+        <button type="submit" id="save-site-btn" class="btn btn-primary">Save to Draft</button>
       </footer>
     </form>
   </dialog>
 
-  <!-- Native Modal Dialog: Export / Import / Reset Data -->
+  <!-- Native Modal Dialog: Export / Import / Backup (Curator Only) -->
   <dialog id="data-dialog" class="atlas-dialog atlas-dialog-sm" closedby="any" aria-labelledby="data-dialog-title">
     <div class="dialog-form">
       <header class="dialog-header">
         <div>
-          <p class="dialog-eyebrow">Atlas Collection</p>
-          <h2 id="data-dialog-title">Export, Import & Backup</h2>
+          <p class="dialog-eyebrow">Curator Backup Tools</p>
+          <h2 id="data-dialog-title">Export &amp; Import Registry</h2>
         </div>
         <button type="button" id="close-data-dialog" class="icon-btn" aria-label="Close dialog">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
@@ -327,30 +401,24 @@
 
       <div class="dialog-body data-tools-body">
         <p class="dialog-intro">
-          Your added heritage sites and edits are saved automatically in your browser. Export your atlas to back it up, share with researchers, or open in GIS tools.
+          Use <strong>Publish Live</strong> in the Curator bar to push changes straight to <code>borjomi-heritage.github.io</code>, or download <code>sites.json</code> / GeoJSON backups below.
         </p>
 
         <div class="data-card">
-          <h3>Export Atlas</h3>
+          <h3>Download Registry Files</h3>
           <div class="data-btn-row">
-            <button type="button" id="export-json-btn" class="btn btn-secondary">Download JSON</button>
+            <button type="button" id="export-json-btn" class="btn btn-secondary">Download sites.json</button>
             <button type="button" id="export-geojson-btn" class="btn btn-secondary">Download GeoJSON</button>
           </div>
         </div>
 
         <div class="data-card">
           <h3>Import Sites (JSON)</h3>
-          <p class="small-muted">Merge previously exported heritage sites into your current map without losing existing pins.</p>
+          <p class="small-muted">Merge heritage sites from a JSON file into your current curator draft.</p>
           <label class="btn btn-secondary file-upload-btn">
             <input type="file" id="import-json-file" accept=".json,application/json" class="sr-only">
             <span>Choose JSON File to Merge</span>
           </label>
-        </div>
-
-        <div class="data-card danger-card">
-          <h3>Reset to Curated Defaults</h3>
-          <p class="small-muted">Restores the 17 original Borjomi heritage landmarks and clears custom additions.</p>
-          <button type="button" id="reset-defaults-btn" class="btn btn-danger-outline">Reset Atlas Data</button>
         </div>
       </div>
     </div>

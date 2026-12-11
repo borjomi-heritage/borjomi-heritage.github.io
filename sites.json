@@ -1,0 +1,359 @@
+[
+  {
+    "id": "green-monastery",
+    "name": "Green Monastery (Chitakhevi St. George)",
+    "georgianName": "მწვანე მონასტერი (ჩითახევის წმ. გიორგი)",
+    "category": "monastery",
+    "era": "9th–10th Century",
+    "periodBucket": "early-medieval",
+    "condition": "Active Monastery",
+    "area": "Chitakhevi Gorge",
+    "lat": 41.8104,
+    "lng": 43.3099,
+    "summary": "Secluded 9th-century three-nave basilica hidden inside a lush forested gorge, built by disciples of St. Gregory of Khandzta.",
+    "description": "Nestled deep in the mossy woods of Borjomi-Kharagauli National Park, the Green Monastery (Chitakhevi St. George) is one of Georgia's most atmospheric medieval sanctuaries. Constructed from roughly hewn greenish stone without mortar embellishments, the complex includes a 9th-century basilica, a richly carved 14th-century two-story bell tower, and monastic cells. In the 16th century, Shah Tahmasp's armies martyred the resident monks; local tradition links the reddish pebbles in the adjacent mountain stream to their memory.",
+    "highlights": [
+      "9th-century three-nave stone basilica",
+      "Carved 14th-century bell tower",
+      "Forest spring & red-pebble stream"
+    ],
+    "accessNotes": "12 km southwest of Borjomi off the Akhaltsikhe highway; short flat forest walk from the trailhead.",
+    "imageUrl": ""
+  },
+  {
+    "id": "timotesubani-monastery",
+    "name": "Timotesubani Monastery (Dormition Church)",
+    "georgianName": "ტიმოთესუბნის მონასტერი",
+    "category": "church",
+    "era": "12th–13th Century",
+    "periodBucket": "golden-age",
+    "condition": "Active Monastery",
+    "area": "Timotesubani Village",
+    "lat": 41.8106,
+    "lng": 43.5183,
+    "summary": "Masterpiece of Georgia's Golden Age built from glowing pink stone, celebrated for its extraordinarily preserved medieval frescoes.",
+    "description": "Erected between 1195 and 1215 under the patronage of the noble Shalva Toreli-Akhaltsikheli during Queen Tamar's Golden Age, the Church of the Dormition at Timotesubani is an architectural jewel of the Borjomi Gorge. Its soaring cross-in-square cupola rises from warm rose-pink Georgian brick and tuff stone. Inside, vibrant early 13th-century murals depict intricate theological cycles and saints with rare chromatic preservation.",
+    "highlights": [
+      "Queen Tamar era cross-in-square dome",
+      "Complete 13th-century interior fresco program",
+      "Medieval rock-cut cells on nearby cliffs"
+    ],
+    "accessNotes": "Accessible by paved road via Tsagveri, about 17 km east of Borjomi.",
+    "imageUrl": ""
+  },
+  {
+    "id": "gogia-fortress",
+    "name": "Gogia Fortress",
+    "georgianName": "გოგიას ციხე",
+    "category": "fortress",
+    "era": "14th Century",
+    "periodBucket": "late-medieval",
+    "condition": "Atmospheric Ruins",
+    "area": "Northwestern Borjomi",
+    "lat": 41.8414,
+    "lng": 43.3764,
+    "summary": "Hilltop stone citadel watching over the northern entrance to Borjomi with sweeping views across the Mtkvari valley.",
+    "description": "Perched on a steep wooded promontory above the left bank of the Mtkvari River, Gogia Fortress formed part of the feudal Avalishvili defense network protecting the Borjomi Gorge. Built of rough local stone with thick defensive curtain walls and a rectangular watchtower, it worked in visual signal contact with Petre Fortress across the valley to warn of approaching armies.",
+    "highlights": [
+      "Thick medieval curtain walls & tower",
+      "Strategic signal line with Petre Fortress",
+      "Panoramic overlook of Borjomi town"
+    ],
+    "accessNotes": "15–20 minute steep uphill trail from the northwestern quarter of Borjomi.",
+    "imageUrl": ""
+  },
+  {
+    "id": "petre-fortress",
+    "name": "Petre Fortress (Petres Tsikhe)",
+    "georgianName": "პეტრეს ციხე",
+    "category": "fortress",
+    "era": "11th–12th Century",
+    "periodBucket": "golden-age",
+    "condition": "Atmospheric Ruins",
+    "area": "Likani / Right Bank of Mtkvari",
+    "lat": 41.8244,
+    "lng": 43.3662,
+    "summary": "Dramatic cliffside stronghold guarding the narrowest strategic corridor of the Borjomi Gorge opposite Likani.",
+    "description": "Crowning an imposing rocky outcrop directly opposite Likani, Petre Fortress (originally called Kvaris Tsikhe) controlled the vital medieval trade and military highway linking Kartli with Samtskhe-Javakheti. Archaeological remnants include inner citadel bastions, subterranean water cisterns, stone vaults, and traces of residential barracks belonging to the noble Avalishvili lords.",
+    "highlights": [
+      "Multi-tiered citadel & cliff ramparts",
+      "Medieval stone water cisterns",
+      "Commanding views over Likani and the Mtkvari"
+    ],
+    "accessNotes": "Short but rugged climb from the right bank across from Likani.",
+    "imageUrl": ""
+  },
+  {
+    "id": "likani-monastery-ruins",
+    "name": "Likani Monastery Ruins",
+    "georgianName": "ლიკანის ღვთისმშობლის მონასტერი",
+    "category": "monastery",
+    "era": "8th–9th & 16th Century",
+    "periodBucket": "early-medieval",
+    "condition": "Atmospheric Ruins",
+    "area": "Akhoebistskali Valley, Likani",
+    "lat": 41.8391,
+    "lng": 43.3368,
+    "summary": "Moss-draped medieval monastery ruins featuring a 16th-century stone bell tower tucked in a quiet wooded valley.",
+    "description": "Hidden roughly two kilometers up the serene Akhoebistskali stream behind Likani, this historic monastic site preserves the evocative ruins of an early medieval hall church dedicated to the Mother of God alongside a remarkably stately 16th-century two-story bell tower. Fragments of Asomtavruli inscriptions and carved reliefs testify to centuries of liturgical life in the gorge.",
+    "highlights": [
+      "16th-century carved stone bell tower",
+      "Early medieval basilica foundations",
+      "Asomtavruli lapidary inscriptions"
+    ],
+    "accessNotes": "Reached via a scenic forest trail starting from the edge of Likani.",
+    "imageUrl": ""
+  },
+  {
+    "id": "kvabiskhevi-church",
+    "name": "Kvabiskhevi Assumption Church",
+    "georgianName": "ქვაბისხევის მიძინების ეკლესია",
+    "category": "church",
+    "era": "8th–9th Century",
+    "periodBucket": "early-medieval",
+    "condition": "Preserved Structure",
+    "area": "Kvabiskhevi Valley",
+    "lat": 41.7868,
+    "lng": 43.2391,
+    "summary": "Ancient cliffside three-nave basilica famed for a rare medieval fresco believed by scholars to depict Shota Rustaveli.",
+    "description": "Standing on a rocky terrace overlooking the Kvabiskhevi gorge, the Church of the Dormition (Mariamtsminda) dates to the 8th–9th centuries. Its most celebrated treasure is a 12th–13th century donor mural on the northern wall showing a nobleman named \"Shota\" alongside a woman named \"Ia\", which many Georgian art historians connect to the great epic poet Shota Rustaveli and his mother.",
+    "highlights": [
+      "Historic \"Shota and Ia\" medieval fresco",
+      "8th–9th century terraced basilica",
+      "Dramatic forested canyon setting"
+    ],
+    "accessNotes": "Located near Kvabiskhevi village, ~20 km southwest of Borjomi; short uphill path from the village.",
+    "imageUrl": ""
+  },
+  {
+    "id": "daba-st-george",
+    "name": "Daba St. George Church",
+    "georgianName": "დაბის წმინდა გიორგის ეკლესია",
+    "category": "church",
+    "era": "1333 AD",
+    "periodBucket": "late-medieval",
+    "condition": "Preserved Structure",
+    "area": "Daba Village",
+    "lat": 41.8133,
+    "lng": 43.4504,
+    "summary": "Exquisitely carved 14th-century stone church tucked directly beneath an overhanging cliff face in deep woodland.",
+    "description": "Built in 1333 during the reign of King George V the Brilliant by his Royal Treasurer, Daba St. George is a single-nave hall church sheltered under a dramatic forest rock face. Its western portal and window frames display delicate interlaced stone carvings and decorative stalactite-like cornices that showcase the artistic richness of 14th-century Georgian masonry.",
+    "highlights": [
+      "Dated 1333 dedicatory inscription",
+      "Intricate relief-carved western facade",
+      "Cliff-sheltered woodland sanctuary"
+    ],
+    "accessNotes": "Follow the forest lane from Daba village (~12 km southeast of Borjomi).",
+    "imageUrl": ""
+  },
+  {
+    "id": "sadgeri-church",
+    "name": "Sadgeri St. George Church",
+    "georgianName": "სადგერის წმინდა გიორგის ეკლესია",
+    "category": "church",
+    "era": "15th Century",
+    "periodBucket": "late-medieval",
+    "condition": "Active Monastery",
+    "area": "Sadgeri Plateau",
+    "lat": 41.8072,
+    "lng": 43.4139,
+    "summary": "Historic hillside sanctuary on the Sadgeri plateau, renowned for the medieval Sadgeri Processional Cross.",
+    "description": "Rising above the Borjomula valley on the high plateau of Sadgeri, this 15th-century Georgian Orthodox church is a longstanding pilgrimage center of Tori. Historically it housed the celebrated chased-silver Sadgeri Cross (now preserved in the Georgian National Museum) depicting scenes from the life of St. George. Nearby trails lead to ancient ruins and natural thermal springs.",
+    "highlights": [
+      "15th-century hall church architecture",
+      "Historical home of the Sadgeri Cross",
+      "Scenic plateau overlooking Borjomi Gorge"
+    ],
+    "accessNotes": "7 km from Borjomi along the plateau road above Central Park.",
+    "imageUrl": ""
+  },
+  {
+    "id": "nedzvi-basilica-ruins",
+    "name": "Nedzvi Church Ruins",
+    "georgianName": "ნეძვის ეკლესიის ნანგრევები",
+    "category": "monastery",
+    "era": "9th Century",
+    "periodBucket": "early-medieval",
+    "condition": "Atmospheric Ruins",
+    "area": "Nedzvi Managed Reserve",
+    "lat": 41.8815,
+    "lng": 43.5142,
+    "summary": "Monumental 9th-century three-church basilica ruins built by St. Teodore, disciple of Gregory of Khandzta.",
+    "description": "Deep in the untouched spruce and fir forest of the Nedzvi Managed Reserve lie the impressive stone ruins of the largest three-church basilica in Georgia. Founded in the 850s by Teodore, a disciple of the renowned monastic reformer St. Gregory of Khandzta, the monument reflects the Tao-Klarjeti monastic tradition brought into the heart of Kartli and Tori.",
+    "highlights": [
+      "Largest 9th-century three-church basilica in Georgia",
+      "Tao-Klarjeti monastic school heritage",
+      "Pristine Nedzvi forest reserve setting"
+    ],
+    "accessNotes": "Hike or 4x4 track into the Nedzvi valley northeast of Akhaldaba and Borjomi.",
+    "imageUrl": ""
+  },
+  {
+    "id": "tsikhisjvari-fortress",
+    "name": "Tsikhisjvari Fortress",
+    "georgianName": "ციხისჯვრის ციხე",
+    "category": "fortress",
+    "era": "11th Century",
+    "periodBucket": "golden-age",
+    "condition": "Atmospheric Ruins",
+    "area": "Tsikhisjvari Highland",
+    "lat": 41.7199,
+    "lng": 43.4438,
+    "summary": "High-altitude medieval fortress guarding the Trialeti mountain passes between Tori and Javakheti.",
+    "description": "Standing on an elevated rocky crest in the highland village of Tsikhisjvari (literally \"Cross of the Fortress\"), this 11th-century citadel served as a vital defensive bastion for the Toreli feudal house. Its ruined basalt walls, circular corner tower, and nearby medieval church foundations command sweeping alpine vistas across the Trialeti Range.",
+    "highlights": [
+      "11th-century Toreli highland bastion",
+      "Basalt watchtower & defensive walls",
+      "Historic mountain pass route to Bakuriani"
+    ],
+    "accessNotes": "Drive south via Bakuriani or Sakire into the Tsikhisjvari valley.",
+    "imageUrl": ""
+  },
+  {
+    "id": "atskuri-fortress",
+    "name": "Atskuri Fortress",
+    "georgianName": "აწყურის ციხე",
+    "category": "fortress",
+    "era": "9th–10th Century",
+    "periodBucket": "early-medieval",
+    "condition": "Atmospheric Ruins",
+    "area": "Southern Gateway of Borjomi Gorge",
+    "lat": 41.7282,
+    "lng": 43.1658,
+    "summary": "Colossal medieval cliff-top citadel defending the southern entrance to the Borjomi Gorge along the Mtkvari River.",
+    "description": "Strategically anchored on a sheer crag above the Mtkvari River at the southern mouth of the Borjomi Gorge, Atskuri Fortress was one of medieval Georgia's premier military strongholds. First documented in the 11th century and continuously fortified through the 16th century, its labyrinth of stone ramparts, vaulted tunnel entrance, and towering keep guarded the route into central Kartli for centuries.",
+    "highlights": [
+      "Rock-cut arched tunnel entrance",
+      "Towering citadel walls above the Mtkvari",
+      "Key guardian of the southern gorge passage"
+    ],
+    "accessNotes": "Right beside the Borjomi–Akhaltsikhe highway, 28 km southwest of Borjomi.",
+    "imageUrl": ""
+  },
+  {
+    "id": "atskuri-cathedral-ruins",
+    "name": "Atskuri Cathedral Ruins",
+    "georgianName": "აწყურის ღვთისმშობლის ტაძარი",
+    "category": "monastery",
+    "era": "10th–14th Century",
+    "periodBucket": "golden-age",
+    "condition": "Partially Restored",
+    "area": "Atskuri Village",
+    "lat": 41.7242,
+    "lng": 43.1667,
+    "summary": "Grand episcopal cathedral ruins historically revered as the resting place of the miraculous Atskuri Icon of the Virgin.",
+    "description": "Once the largest domed cathedral in medieval Georgia and seat of the influential Bishops of Atskuri, this monumental church suffered devastation from earthquakes and invasions. Today its soaring stone apse, sculpted arches, and ongoing conservation works reveal the scale of an ecclesiastical landmark woven deeply into Georgian chronicles since the apostolic mission of St. Andrew.",
+    "highlights": [
+      "Monumental medieval cathedral apse",
+      "Historic seat of the Atskuri Diocese",
+      "Finely carved stone arch fragments"
+    ],
+    "accessNotes": "Located in Atskuri village, a few hundred meters south of Atskuri Fortress.",
+    "imageUrl": ""
+  },
+  {
+    "id": "likani-romanov-palace",
+    "name": "Likani Palace (Romanov Summer Residence)",
+    "georgianName": "ლიკანის სასახლე",
+    "category": "palace",
+    "era": "1892–1895",
+    "periodBucket": "19th-20th-century",
+    "condition": "Preserved Structure",
+    "area": "Likani Park",
+    "lat": 41.828,
+    "lng": 43.3644,
+    "summary": "Moorish-Revival riverside palace designed by architect Leontiy Benois amid a botanical estate on the Mtkvari.",
+    "description": "Commissioned by Grand Duke Nicholas Mikhailovich of Russia and crafted between 1892 and 1895 by celebrated architect Leontiy Benois, Likani Palace stands within a grand forested park along the Mtkvari River. Powered historically by Georgia's first hydroelectric station, the palace features ornate loggias, carved timber interiors, and a storied collection of 19th-century decorative art.",
+    "highlights": [
+      "Moorish-Revival architecture by Leontiy Benois",
+      "Site of Georgia's first hydroelectric plant (1898)",
+      "Historic riverside botanical park"
+    ],
+    "accessNotes": "Located along the Mtkvari bank in Likani, 3 km west of central Borjomi.",
+    "imageUrl": ""
+  },
+  {
+    "id": "firuza-palace",
+    "name": "Firuza (Mirza Riza Khan Residence)",
+    "georgianName": "ფირუზა (მირზა-რიზა-ხანის სახლი)",
+    "category": "palace",
+    "era": "1892",
+    "periodBucket": "19th-20th-century",
+    "condition": "Preserved Structure",
+    "area": "Borjomi Central Park Entrance",
+    "lat": 41.8364,
+    "lng": 43.3902,
+    "summary": "Iconic turquoise-accented 1892 mansion fusing Persian, Georgian, and European woodwork at the park gates.",
+    "description": "Built in 1892 as the summer retreat of Mirza Riza Khan, Persia's Consul-General to the Caucasus, \"Firuza\" (meaning Turquoise) is Borjomi's most recognizable architectural jewel. Its luminous blue-turquoise timber balconies, mirrored ceilings, Persian inscriptions, and delicate carved fretwork celebrate the cosmopolitan cultural crossroads of 19th-century Georgia.",
+    "highlights": [
+      "Intricate turquoise carved wooden balconies",
+      "Mosaic-mirrored ceremonial ceiling",
+      "Fusion of Georgian, Persian & European styles"
+    ],
+    "accessNotes": "Situated directly at the entrance to Borjomi Central Park on Baratashvili Street.",
+    "imageUrl": ""
+  },
+  {
+    "id": "borjomi-local-lore-museum",
+    "name": "Borjomi Museum of Local Lore",
+    "georgianName": "ბორჯომის მხარეთმცოდნეობის მუზეუმი",
+    "category": "palace",
+    "era": "1890",
+    "periodBucket": "19th-20th-century",
+    "condition": "Active Monument",
+    "area": "Central Borjomi",
+    "lat": 41.8415,
+    "lng": 43.3783,
+    "summary": "Neo-Gothic 1890 Romanov chancellery housing Bronze Age artifacts, medieval Georgian weapons, and mineral water history.",
+    "description": "Housed in the distinctive 1890 Neo-Gothic chancellery building designed by German architect W. Schweier, the Borjomi Museum of Local Lore is one of Georgia's oldest regional museums (established 1926). Its galleries safeguard more than 40,000 items, including Colchian and Bronze Age bronze axes discovered in Borjomi, medieval Georgian stonework, imperial porcelain, and early mineral water bottling artifacts.",
+    "highlights": [
+      "1890 Neo-Gothic heritage building",
+      "Bronze Age & medieval Tori archaeological finds",
+      "40,000+ historical & ethnographic artifacts"
+    ],
+    "accessNotes": "5 St. Nino Street in central Borjomi; open Tuesday–Sunday.",
+    "imageUrl": ""
+  },
+  {
+    "id": "eiffel-bridge-tsagveri",
+    "name": "Eiffel Bridge (Tsagveri–Tsemi Viaduct)",
+    "georgianName": "ეიფელის ხიდი (წაღვერი–ცემი)",
+    "category": "landmark",
+    "era": "1902",
+    "periodBucket": "19th-20th-century",
+    "condition": "Preserved Structure",
+    "area": "Tsagveri–Tsemi Gorge",
+    "lat": 41.801,
+    "lng": 43.4704,
+    "summary": "Riveted iron truss railway viaduct commissioned from Gustave Eiffel's workshop for the historic Kukushka mountain train.",
+    "description": "Spanning the deep forested canyon of the Tsemistskali River between Tsagveri and Tsemi, this soaring iron lattice bridge was ordered from French engineering pioneer Gustave Eiffel and assembled in Georgia in 1902. It carries the legendary narrow-gauge \"Kukushka\" railway linking Borjomi to the alpine resort of Bakuriani, standing as a celebrated monument of industrial heritage.",
+    "highlights": [
+      "Designed in Gustave Eiffel's workshop (1902)",
+      "Historic Borjomi–Bakuriani narrow-gauge railway",
+      "Dramatic iron truss over Tsemistskali canyon"
+    ],
+    "accessNotes": "Visible along the Tsagveri–Tsemi road, ~14 km east of Borjomi.",
+    "imageUrl": ""
+  },
+  {
+    "id": "gogichaant-ghele",
+    "name": "Gogichaant Ghele (Megalithic Stone Halls)",
+    "georgianName": "გოგიჩაანთ ღელის ნასოფლარი",
+    "category": "archaeological",
+    "era": "Ancient – Medieval",
+    "periodBucket": "early-medieval",
+    "condition": "Archaeological Site",
+    "area": "Chobiskhevi Slopes",
+    "lat": 41.788,
+    "lng": 43.325,
+    "summary": "Rare terraced cyclopean settlement featuring dry-stacked volcanic stone tholos halls, wine presses, and medieval ruins.",
+    "description": "Situated on forested mountain terraces roughly 2.5 km northeast of Chobiskhevi, Gogichaant Ghele (also called Nadikrebi) is a Georgian Cultural Monument of National Importance. Its remarkable architecture preserves ancient dry-stone cone-domed (darbazi/tholos-style) halls built from volcanic boulders alongside residential chambers, stone grain silos, medieval wine presses, and a ruined village church.",
+    "highlights": [
+      "Dry-stacked cyclopean stone cone-domed halls",
+      "Ancient agricultural terraces & stone wine presses",
+      "Monument of National Importance in Georgia"
+    ],
+    "accessNotes": "Forested mountain hike ~2.5 km northeast above Chobiskhevi village.",
+    "imageUrl": ""
+  }
+]

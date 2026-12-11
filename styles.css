@@ -1657,3 +1657,202 @@ dialog.atlas-dialog::backdrop {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================================================
+   Curator Mode (Owner-Only Editing & Live GitHub Publishing)
+   ========================================================================== */
+
+.curator-only {
+  display: none !important;
+}
+
+body.is-curator .curator-only {
+  display: inline-flex !important;
+}
+
+body.is-curator .curator-bar.curator-only {
+  display: flex !important;
+}
+
+body.is-curator .detail-actions.curator-only {
+  display: flex !important;
+}
+
+/* Curator Lock Button */
+.btn-curator-lock {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  height: 38px;
+  padding: 0 12px;
+  font-size: 0.8rem;
+}
+
+.btn-curator-lock:hover {
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.btn-curator-lock .lock-open {
+  display: none;
+}
+
+body.is-curator .btn-curator-lock {
+  background: var(--forest-soft);
+  border-color: color-mix(in srgb, var(--forest) 40%, transparent);
+  color: var(--forest);
+}
+
+body.is-curator .btn-curator-lock .lock-closed {
+  display: none;
+}
+
+body.is-curator .btn-curator-lock .lock-open {
+  display: inline;
+}
+
+/* Curator Publishing Bar */
+.curator-bar {
+  background: var(--forest);
+  color: #fff;
+  padding: 7px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.82rem;
+  z-index: 550;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.curator-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.curator-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #6ee7b7;
+  flex-shrink: 0;
+}
+
+.curator-bar.has-changes .curator-dot {
+  background: #fbbf24;
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.28);
+}
+
+.curator-sep {
+  opacity: 0.55;
+}
+
+.curator-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.btn-publish {
+  height: 32px;
+  padding: 0 13px;
+  font-size: 0.8rem;
+  background: rgba(255, 255, 255, 0.18);
+  color: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.btn-publish:disabled {
+  cursor: default;
+  opacity: 0.72;
+}
+
+.curator-bar.has-changes .btn-publish:not(:disabled) {
+  background: #f5b93d;
+  border-color: #f5b93d;
+  color: #1f1706;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.24);
+}
+
+.curator-bar.has-changes .btn-publish:not(:disabled):hover {
+  background: #ffca57;
+}
+
+/* Curator Sign-In Modal Helpers */
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.checkbox-row input {
+  accent-color: var(--accent);
+}
+
+.token-guide {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 13px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.token-guide summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.token-guide ol {
+  margin: 10px 0 2px;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  line-height: 1.45;
+}
+
+.token-guide code,
+.dialog-intro code {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 0.78rem;
+}
+
+.local-preview-box {
+  border-top: 1px dashed var(--border-strong);
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+@media (max-width: 960px) {
+  .curator-bar {
+    padding: 8px 12px;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .curator-bar-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .btn-curator-lock span {
+    display: none;
+  }
+}
