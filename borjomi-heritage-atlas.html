@@ -1,0 +1,3620 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Borjomi Heritage Atlas — Georgian Cultural Heritage Map</title>
+  <meta name="description" content="Interactive cultural heritage map of Borjomi Municipality and the historical Tori Gorge in Georgia — fortresses, medieval churches, monastery ruins, historic palaces, and landmarks.">
+
+  <!-- Fonts: Editorial Serif + Clean Sans + Authentic Georgian Script -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Noto+Serif+Georgian:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Leaflet Interactive Map -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+
+  <style>
+/* ==========================================================================
+   Borjomi Heritage Atlas — Georgian Cultural Heritage Cartographic Stylesheet
+   ========================================================================== */
+
+:root {
+  color-scheme: light dark;
+
+  /* Typography */
+  --font-serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font-georgian: 'Noto Serif Georgian', 'Sylfaen', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /* Light Theme — Warm Georgian Limestone & Pine Ink */
+  --bg-app: #f4efe4;
+  --surface: #fbf8f1;
+  --surface-elevated: #ffffff;
+  --surface-subtle: #eee7d9;
+  --surface-hover: #e8dfce;
+  --border: #ddd3c0;
+  --border-strong: #c8bca4;
+
+  --text-primary: #182b24;
+  --text-secondary: #485852;
+  --text-muted: #6c7a74;
+
+  --accent: #8e2c24;         /* Terracotta / Georgian Wine Crimson */
+  --accent-hover: #73211a;
+  --accent-soft: #f7e6e4;
+  --forest: #1e4d3b;         /* Borjomi Spruce Pine */
+  --forest-soft: #e3f0ea;
+  --gold: #b47a1c;           /* Illuminated Manuscript Gold */
+  --gold-soft: #faf1dc;
+
+  --danger: #b42318;
+  --danger-soft: #feeceb;
+
+  --shadow-sm: 0 2px 6px rgba(24, 43, 36, 0.08);
+  --shadow-md: 0 10px 28px rgba(24, 43, 36, 0.14);
+  --shadow-lg: 0 22px 48px rgba(17, 30, 25, 0.22);
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  --header-h: 68px;
+  --sidebar-w: clamp(320px, 30vw, 378px);
+}
+
+[data-theme="dark"] {
+  --bg-app: #101815;
+  --surface: #16211d;
+  --surface-elevated: #1d2b26;
+  --surface-subtle: #23332d;
+  --surface-hover: #2a3d36;
+  --border: #2c4038;
+  --border-strong: #3c544b;
+
+  --text-primary: #f2ece1;
+  --text-secondary: #bec9c3;
+  --text-muted: #8fa199;
+
+  --accent: #d35b4f;
+  --accent-hover: #e06d61;
+  --accent-soft: rgba(211, 91, 79, 0.18);
+  --forest: #3d8e6f;
+  --forest-soft: rgba(61, 142, 111, 0.18);
+  --gold: #dfa442;
+  --gold-soft: rgba(223, 164, 66, 0.18);
+
+  --danger: #f06a60;
+  --danger-soft: rgba(240, 106, 96, 0.16);
+
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 24px 56px rgba(0, 0, 0, 0.6);
+}
+
+/* Reset & Base */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-sans);
+  background: var(--bg-app);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  color: var(--accent);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.skip-link {
+  position: absolute;
+  top: -100px;
+  left: 16px;
+  z-index: 2000;
+  background: var(--forest);
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  top: 12px;
+}
+
+/* App Shell */
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  width: 100%;
+}
+
+/* Top Bar */
+.top-bar {
+  height: var(--header-h);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 20px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  z-index: 600;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+}
+
+.brand-emblem {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+}
+
+.brand-emblem svg {
+  width: 100%;
+  height: 100%;
+}
+
+.brand-text {
+  min-width: 0;
+}
+
+.brand-text h1 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.62rem;
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.brand-subtitle {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.georgian-script {
+  font-family: var(--font-georgian);
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.dot-sep {
+  opacity: 0.5;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 15px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease, box-shadow 0.16s ease;
+  white-space: nowrap;
+}
+
+.btn svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn:focus-visible,
+.icon-btn:focus-visible,
+.map-pill-btn:focus-visible,
+.basemap-btn:focus-visible,
+.category-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(142, 44, 36, 0.25);
+}
+
+.btn-primary:hover {
+  background: var(--accent-hover);
+}
+
+.btn-secondary {
+  background: var(--surface-elevated);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.btn-secondary:hover {
+  background: var(--surface-subtle);
+}
+
+.btn-secondary[aria-pressed="true"] {
+  background: var(--forest);
+  border-color: var(--forest);
+  color: #fff;
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.btn-ghost:hover {
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+}
+
+.btn-ghost-light {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.28);
+  height: 32px;
+  padding: 0 12px;
+  font-size: 0.8rem;
+}
+
+.btn-ghost-light:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.btn-danger-outline {
+  background: transparent;
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+}
+
+.btn-danger-outline:hover {
+  background: var(--danger-soft);
+}
+
+.icon-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-elevated);
+  color: var(--text-secondary);
+  display: inline-grid;
+  place-items: center;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.icon-btn:hover {
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+}
+
+.icon-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.text-btn {
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--accent);
+  border-radius: 4px;
+}
+
+.text-btn:hover {
+  text-decoration: underline;
+}
+
+.text-btn.danger {
+  color: var(--danger);
+}
+
+[data-theme="light"] .icon-sun { display: none; }
+[data-theme="dark"] .icon-moon { display: none; }
+
+.mobile-only {
+  display: none;
+}
+
+/* Main Workspace */
+.workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  position: relative;
+}
+
+/* Sidebar Explorer */
+.sidebar {
+  width: var(--sidebar-w);
+  flex-shrink: 0;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  z-index: 450;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sidebar-controls {
+  padding: 16px 16px 12px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: linear-gradient(180deg, var(--surface) 0%, color-mix(in srgb, var(--surface-subtle) 35%, var(--surface)) 100%);
+}
+
+.search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-field svg {
+  position: absolute;
+  left: 12px;
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.search-field input {
+  width: 100%;
+  height: 40px;
+  padding: 0 34px 0 38px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-elevated);
+  font-size: 0.88rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.search-field input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.clear-search {
+  position: absolute;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 50%;
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+  font-size: 1rem;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+
+.filter-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 7px;
+}
+
+.filter-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.category-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.category-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface-elevated);
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  transition: all 0.15s ease;
+}
+
+.category-chip:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-subtle);
+}
+
+.category-chip .chip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--chip-color, var(--accent));
+  flex-shrink: 0;
+}
+
+.category-chip .chip-count {
+  font-size: 0.7rem;
+  opacity: 0.72;
+  font-variant-numeric: tabular-nums;
+}
+
+.category-chip.active {
+  background: var(--chip-color, var(--accent));
+  border-color: var(--chip-color, var(--accent));
+  color: #fff;
+}
+
+.category-chip.active .chip-dot {
+  background: #fff;
+}
+
+.category-chip.active .chip-count {
+  opacity: 0.9;
+}
+
+.secondary-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.select-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.select-wrap select {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-elevated);
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.toggle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-elevated);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.toggle-chip input {
+  accent-color: var(--accent);
+  margin: 0;
+}
+
+.stats-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  padding-top: 2px;
+}
+
+.custom-badge {
+  background: var(--gold-soft);
+  color: var(--gold);
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-weight: 700;
+  font-size: 0.72rem;
+}
+
+/* Heritage Site List */
+.site-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 14px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.site-card {
+  width: 100%;
+  text-align: left;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--cat-color, var(--accent));
+  border-radius: var(--radius-md);
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  transition: transform 0.14s ease, box-shadow 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.site-card:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+  border-color: var(--border-strong);
+  border-left-color: var(--cat-color, var(--accent));
+}
+
+.site-card.selected {
+  background: color-mix(in srgb, var(--cat-color, var(--accent)) 7%, var(--surface-elevated));
+  border-color: var(--cat-color, var(--accent));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--cat-color, var(--accent)) 20%, transparent);
+}
+
+.site-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.site-card-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--cat-color, var(--accent));
+}
+
+.site-card-cat svg {
+  width: 13px;
+  height: 13px;
+}
+
+.site-card-era {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--surface-subtle);
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+
+.site-card-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.18rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+
+.site-card-ka {
+  font-family: var(--font-georgian);
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  line-height: 1.3;
+}
+
+.site-card-summary {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.site-card-footer {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.73rem;
+  color: var(--text-muted);
+}
+
+.user-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--gold-soft);
+  color: var(--gold);
+  font-weight: 700;
+  font-size: 0.68rem;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+}
+
+.empty-state {
+  padding: 36px 18px;
+  text-align: center;
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.empty-state h3 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.3rem;
+  color: var(--text-primary);
+}
+
+.empty-state p {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+/* Map Stage */
+.map-stage {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+  background: #d8e1d7;
+}
+
+.map-canvas {
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.map-canvas.drop-pin-cursor,
+.map-canvas.drop-pin-cursor .leaflet-grab {
+  cursor: crosshair !important;
+}
+
+/* Dark theme gentle filter for light map tiles if needed */
+[data-theme="dark"] .map-canvas.darken-tiles .leaflet-tile-pane {
+  filter: brightness(0.84) contrast(1.06) saturate(0.88);
+}
+
+/* Floating Drop-Pin Mode Banner */
+.drop-pin-banner {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--forest);
+  color: #fff;
+  padding: 10px 14px 10px 18px;
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-lg);
+  max-width: calc(100% - 32px);
+}
+
+.drop-pin-pulse {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #f5c35c;
+  box-shadow: 0 0 0 0 rgba(245, 195, 92, 0.7);
+  animation: pulseRing 1.5s infinite;
+  flex-shrink: 0;
+}
+
+@keyframes pulseRing {
+  0% { box-shadow: 0 0 0 0 rgba(245, 195, 92, 0.75); }
+  70% { box-shadow: 0 0 0 11px rgba(245, 195, 92, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(245, 195, 92, 0); }
+}
+
+.drop-pin-copy {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.82rem;
+  line-height: 1.25;
+}
+
+.drop-pin-copy span {
+  opacity: 0.88;
+  font-size: 0.76rem;
+}
+
+/* Floating Map Controls */
+.map-floating-controls {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 420;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.basemap-switcher,
+.map-utility-group {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: color-mix(in srgb, var(--surface-elevated) 92%, transparent);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-md);
+}
+
+.basemap-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 0.76rem;
+  font-weight: 600;
+  transition: all 0.15s ease;
+}
+
+.basemap-btn:hover {
+  color: var(--text-primary);
+  background: var(--surface-subtle);
+}
+
+.basemap-btn.active {
+  background: var(--forest);
+  color: #fff;
+}
+
+.map-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  padding: 6px 11px;
+  border-radius: var(--radius-pill);
+  font-size: 0.76rem;
+  font-weight: 600;
+  transition: background 0.15s ease;
+}
+
+.map-pill-btn svg {
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
+}
+
+.map-pill-btn:hover {
+  background: var(--surface-subtle);
+}
+
+/* Bottom Coordinates Readout */
+.map-bottom-bar {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  z-index: 410;
+  pointer-events: none;
+}
+
+.coords-chip {
+  background: color-mix(in srgb, var(--surface-elevated) 90%, transparent);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Custom Bespoke Map Pin Markers */
+.heritage-marker-wrapper {
+  background: transparent !important;
+  border: none !important;
+}
+
+.heritage-pin {
+  position: relative;
+  width: 38px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: bottom center;
+  filter: drop-shadow(0 4px 7px rgba(15, 28, 22, 0.34));
+}
+
+.heritage-pin:hover {
+  transform: scale(1.13) translateY(-2px);
+}
+
+.heritage-pin.is-selected {
+  transform: scale(1.2) translateY(-3px);
+  z-index: 900 !important;
+}
+
+.heritage-pin-shape {
+  width: 36px;
+  height: 44px;
+}
+
+.heritage-pin-icon {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 17px;
+  height: 17px;
+  color: #fff;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+}
+
+.heritage-pin-icon svg {
+  width: 17px;
+  height: 17px;
+  display: block;
+}
+
+.heritage-pin-star {
+  position: absolute;
+  top: -2px;
+  right: -1px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #f5b93d;
+  border: 1.5px solid #fff;
+  color: #462b00;
+  font-size: 9px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+}
+
+.heritage-pin.is-selected::before {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  transform: translate(-50%, 30%);
+  background: var(--pin-color, #8e2c24);
+  opacity: 0.35;
+  animation: markerHalo 1.8s infinite;
+}
+
+@keyframes markerHalo {
+  0% { transform: translate(-50%, 30%) scale(0.5); opacity: 0.55; }
+  100% { transform: translate(-50%, 30%) scale(1.85); opacity: 0; }
+}
+
+/* Custom Leaflet Tooltip Override */
+.leaflet-tooltip.atlas-tooltip {
+  background: var(--surface-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  box-shadow: var(--shadow-md);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.leaflet-tooltip.atlas-tooltip::before {
+  border-top-color: var(--surface-elevated);
+}
+
+.leaflet-control-zoom {
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius-md) !important;
+  overflow: hidden;
+  box-shadow: var(--shadow-md) !important;
+}
+
+.leaflet-control-zoom a {
+  background: var(--surface-elevated) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
+}
+
+.leaflet-control-zoom a:hover {
+  background: var(--surface-subtle) !important;
+}
+
+/* Detail Inspection Panel */
+.detail-panel {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  bottom: 14px;
+  width: clamp(320px, 34vw, 388px);
+  max-width: calc(100% - 28px);
+  z-index: 480;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: slidePanelIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes slidePanelIn {
+  from { opacity: 0; transform: translateX(18px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.detail-close-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 10;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(16, 26, 22, 0.62);
+  backdrop-filter: blur(6px);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.detail-close-btn:hover {
+  background: rgba(16, 26, 22, 0.85);
+  transform: scale(1.06);
+}
+
+.detail-close-btn svg {
+  width: 17px;
+  height: 17px;
+}
+
+.detail-content {
+  overflow-y: auto;
+  flex: 1;
+  scrollbar-width: thin;
+}
+
+.detail-hero {
+  position: relative;
+  min-height: 150px;
+  padding: 24px 20px 18px;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 6px;
+  background:
+    radial-gradient(circle at 85% 20%, rgba(255, 255, 255, 0.16), transparent 48%),
+    linear-gradient(135deg, var(--hero-color, #1e4d3b) 0%, color-mix(in srgb, var(--hero-color, #1e4d3b) 60%, #101915) 100%);
+  overflow: hidden;
+}
+
+.detail-hero.has-photo {
+  min-height: 215px;
+  padding: 0;
+}
+
+.detail-hero-photo {
+  width: 100%;
+  height: 215px;
+  object-fit: cover;
+  display: block;
+}
+
+.detail-hero-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(14, 22, 18, 0.15) 0%, rgba(14, 22, 18, 0.82) 100%);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.detail-hero-pattern {
+  position: absolute;
+  right: -12px;
+  top: -12px;
+  width: 150px;
+  height: 150px;
+  opacity: 0.12;
+  pointer-events: none;
+}
+
+.detail-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.detail-cat-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(4px);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.detail-cat-badge svg {
+  width: 13px;
+  height: 13px;
+}
+
+.detail-hero h2 {
+  margin: 2px 0 0;
+  font-family: var(--font-serif);
+  font-size: 1.65rem;
+  font-weight: 700;
+  line-height: 1.12;
+  color: #fff;
+}
+
+.detail-hero-ka {
+  margin: 0;
+  font-family: var(--font-georgian);
+  font-size: 0.88rem;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.detail-body {
+  padding: 18px 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.detail-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 9px;
+}
+
+.meta-tile {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 9px 11px;
+}
+
+.meta-tile-label {
+  display: block;
+  font-size: 0.67rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 3px;
+}
+
+.meta-tile-value {
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.detail-section h3 {
+  margin: 0 0 7px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.detail-narrative {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.62;
+  color: var(--text-primary);
+}
+
+.highlights-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.highlights-list li {
+  position: relative;
+  padding-left: 16px;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.highlights-list li::before {
+  content: '◆';
+  position: absolute;
+  left: 0;
+  top: 1px;
+  font-size: 0.62rem;
+  color: var(--gold);
+}
+
+.access-box {
+  background: var(--forest-soft);
+  border: 1px solid color-mix(in srgb, var(--forest) 25%, transparent);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 0.82rem;
+  line-height: 1.48;
+  color: var(--text-primary);
+}
+
+.coords-action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--surface-subtle);
+  border-radius: var(--radius-sm);
+  padding: 8px 11px;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.coords-action-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.detail-actions {
+  display: flex;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.detail-actions .btn {
+  flex: 1;
+}
+
+/* Native Modal Dialogs */
+dialog.atlas-dialog {
+  width: min(680px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+dialog.atlas-dialog-sm {
+  width: min(490px, calc(100vw - 24px));
+}
+
+dialog.atlas-dialog::backdrop {
+  background: rgba(14, 24, 20, 0.56);
+  backdrop-filter: blur(4px);
+}
+
+@starting-style {
+  dialog.atlas-dialog[open] {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+
+.dialog-form {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 34px);
+}
+
+.dialog-header {
+  padding: 18px 22px 14px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--surface-elevated);
+}
+
+.dialog-eyebrow {
+  margin: 0 0 2px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.dialog-header h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.55rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.dialog-body {
+  padding: 18px 22px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dialog-footer {
+  padding: 14px 22px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-elevated);
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+/* Form Elements */
+.form-error-banner {
+  background: var(--danger-soft);
+  border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
+  color: var(--danger);
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.form-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.field label,
+.photo-section > label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.req {
+  color: var(--accent);
+}
+
+.opt {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.field input,
+.field select,
+.field textarea,
+.photo-inputs input {
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-elevated);
+  font-size: 0.86rem;
+  color: var(--text-primary);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.field input,
+.field select {
+  height: 39px;
+}
+
+.field select {
+  text-overflow: ellipsis;
+}
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus,
+.photo-inputs input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.field input:user-invalid,
+.field textarea:user-invalid {
+  border-color: var(--danger);
+}
+
+.georgian-input {
+  font-family: var(--font-georgian);
+}
+
+.coords-fieldset {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--surface-subtle) 55%, var(--surface));
+}
+
+.coords-fieldset legend {
+  padding: 0 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.coords-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.pick-map-btn {
+  height: 39px;
+}
+
+.field-hint {
+  margin: 7px 0 0;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.photo-section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.photo-inputs {
+  display: flex;
+  gap: 8px;
+}
+
+.photo-inputs input {
+  flex: 1;
+}
+
+.file-upload-btn {
+  cursor: pointer;
+}
+
+.photo-preview-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--surface-subtle);
+  padding: 8px;
+  border-radius: var(--radius-sm);
+}
+
+.photo-preview-wrap img {
+  width: 72px;
+  height: 52px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+}
+
+/* Data Tools Modal */
+.dialog-intro {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.data-card {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.data-card h3 {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.small-muted {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.42;
+}
+
+.data-btn-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.danger-card {
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
+}
+
+/* Toast Notifications */
+.toast-region {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1500;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.toast {
+  background: var(--forest);
+  color: #fff;
+  padding: 10px 18px;
+  border-radius: var(--radius-pill);
+  font-size: 0.84rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-lg);
+  animation: toastIn 0.2s ease;
+}
+
+.toast.toast-error {
+  background: var(--danger);
+}
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 960px) {
+  .mobile-only {
+    display: inline-grid;
+  }
+
+  .top-bar {
+    padding: 0 12px;
+  }
+
+  .brand-text h1 {
+    font-size: 1.32rem;
+  }
+
+  .brand-subtitle {
+    display: none;
+  }
+
+  .btn span {
+    display: none;
+  }
+
+  #add-site-btn span {
+    display: inline;
+  }
+
+  .sidebar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(360px, 88vw);
+    box-shadow: var(--shadow-lg);
+    transform: translateX(-105%);
+  }
+
+  .sidebar.open {
+    transform: translateX(0);
+  }
+
+  .detail-panel {
+    top: auto;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    width: auto;
+    max-width: none;
+    max-height: 68dvh;
+  }
+
+  .map-floating-controls {
+    top: 10px;
+    right: 10px;
+  }
+
+  .form-grid-2,
+  .form-grid-3,
+  .coords-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#map-stage">Skip to Borjomi Map</a>
+
+  <div class="app-shell">
+    <!-- Top Atlas Header -->
+    <header class="top-bar">
+      <div class="brand">
+        <button type="button" id="sidebar-toggle" class="icon-btn mobile-only" aria-label="Toggle heritage catalog" aria-expanded="true" aria-controls="atlas-sidebar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <div class="brand-emblem" aria-hidden="true">
+          <!-- Stylized Georgian Bolnisi-inspired geometric emblem -->
+          <svg viewBox="0 0 36 36" fill="none">
+            <circle cx="18" cy="18" r="16.5" stroke="currentColor" stroke-width="1.5"/>
+            <circle cx="18" cy="18" r="13" stroke="currentColor" stroke-width="0.8" stroke-dasharray="2 2"/>
+            <path d="M18 6.5C19.8 11 21 13.5 23.5 14.5C21 16 19.5 17 18 18C16.5 17 15 16 12.5 14.5C15 13.5 16.2 11 18 6.5Z" fill="currentColor" opacity="0.9"/>
+            <path d="M18 29.5C16.2 25 15 22.5 12.5 21.5C15 20 16.5 19 18 18C19.5 19 21 20 23.5 21.5C21 22.5 19.8 25 18 29.5Z" fill="currentColor" opacity="0.9"/>
+            <path d="M6.5 18C11 16.2 13.5 15 14.5 12.5C16 15 17 16.5 18 18C17 19.5 16 21 14.5 23.5C13.5 21 11 19.8 6.5 18Z" fill="currentColor" opacity="0.9"/>
+            <path d="M29.5 18C25 19.8 22.5 21 21.5 23.5C20 21 19 19.5 18 18C19 16.5 20 15 21.5 12.5C22.5 15 25 16.2 29.5 18Z" fill="currentColor" opacity="0.9"/>
+            <circle cx="18" cy="18" r="2.2" fill="var(--surface-elevated)"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>Borjomi Heritage Atlas</h1>
+          <p class="brand-subtitle">
+            <span class="georgian-script" lang="ka">ბორჯომის კულტურული მემკვიდრეობის რუკა</span>
+            <span class="dot-sep" aria-hidden="true">·</span>
+            <span>Historical Tori Gorge</span>
+          </p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" id="drop-pin-btn" class="btn btn-secondary" aria-pressed="false" title="Click on the map to place a new heritage site">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+          <span>Drop Pin on Map</span>
+        </button>
+
+        <button type="button" id="add-site-btn" class="btn btn-primary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          <span>Add Heritage Site</span>
+        </button>
+
+        <button type="button" id="data-tools-btn" class="icon-btn" title="Export, import, or reset heritage data" aria-label="Export, import, or reset heritage data">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </button>
+
+        <button type="button" id="theme-toggle" class="icon-btn" title="Switch light or dark atlas theme" aria-label="Switch color theme">
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace: Sidebar Catalog + Interactive Map -->
+    <div class="workspace">
+      <!-- Left Heritage Explorer Sidebar -->
+      <aside id="atlas-sidebar" class="sidebar" aria-label="Heritage sites explorer">
+        <div class="sidebar-controls">
+          <div class="search-field">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+            <input type="search" id="search-input" placeholder="Search forts, churches, ruins…" aria-label="Search cultural heritage sites">
+            <button type="button" id="clear-search-btn" class="clear-search hidden" aria-label="Clear search">×</button>
+          </div>
+
+          <!-- Category Filter Chips -->
+          <div class="filter-section">
+            <div class="filter-header">
+              <span class="filter-label">Heritage Categories</span>
+              <button type="button" id="reset-filters-btn" class="text-btn hidden">Reset filters</button>
+            </div>
+            <div id="category-chips" class="category-chips" role="group" aria-label="Filter by heritage category"></div>
+          </div>
+
+          <!-- Secondary Filters Row -->
+          <div class="secondary-filters">
+            <label class="select-wrap">
+              <span class="sr-only">Filter by era</span>
+              <select id="era-filter" aria-label="Filter by historical period">
+                <option value="all">All Historical Eras</option>
+                <option value="early-medieval">Early Medieval (4th–10th c.)</option>
+                <option value="golden-age">Golden Age (11th–13th c.)</option>
+                <option value="late-medieval">Late Medieval (14th–18th c.)</option>
+                <option value="19th-20th-century">19th–20th Century</option>
+                <option value="other">Other / Unspecified</option>
+              </select>
+            </label>
+
+            <label class="toggle-chip">
+              <input type="checkbox" id="custom-only-filter">
+              <span>My Added Only</span>
+            </label>
+          </div>
+
+          <div class="stats-bar" aria-live="polite">
+            <span id="site-count-label">Showing 17 heritage sites</span>
+            <span id="custom-count-badge" class="custom-badge hidden">0 added by you</span>
+          </div>
+        </div>
+
+        <!-- Scrollable Heritage List -->
+        <div id="site-list" class="site-list" role="list" aria-label="Filtered cultural heritage sites"></div>
+      </aside>
+
+      <!-- Map Stage -->
+      <main id="map-stage" class="map-stage">
+        <div id="map" class="map-canvas" role="application" aria-label="Interactive map of Borjomi cultural heritage sites"></div>
+
+        <!-- Interactive Drop-Pin Banner -->
+        <div id="drop-pin-banner" class="drop-pin-banner hidden" role="status" aria-live="polite">
+          <div class="drop-pin-pulse" aria-hidden="true"></div>
+          <div class="drop-pin-copy">
+            <strong>Pin Placement Mode Active</strong>
+            <span>Click anywhere on the Borjomi map to mark the site location</span>
+          </div>
+          <button type="button" id="cancel-drop-pin" class="btn btn-ghost-light">Cancel</button>
+        </div>
+
+        <!-- Floating Map Controls: Basemap + View Actions -->
+        <div class="map-floating-controls">
+          <div class="basemap-switcher" role="group" aria-label="Map style">
+            <button type="button" class="basemap-btn active" data-basemap="topo" title="Topographic mountain relief">Terrain</button>
+            <button type="button" class="basemap-btn" data-basemap="voyager" title="Classic cartographic atlas">Atlas</button>
+            <button type="button" class="basemap-btn" data-basemap="satellite" title="Aerial satellite imagery">Satellite</button>
+            <button type="button" class="basemap-btn" data-basemap="light" title="Minimal clean map">Clean</button>
+          </div>
+
+          <div class="map-utility-group">
+            <button type="button" id="fit-all-btn" class="map-pill-btn" title="Fit all visible heritage sites in view">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+              <span>Fit All</span>
+            </button>
+            <button type="button" id="center-borjomi-btn" class="map-pill-btn" title="Center map on Borjomi Gorge">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+              <span>Borjomi</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Bottom-left Legend & Live Coordinates Readout -->
+        <div class="map-bottom-bar">
+          <div id="coords-readout" class="coords-chip" aria-label="Cursor coordinates">
+            41.8389° N, 43.3792° E · Borjomi Gorge
+          </div>
+        </div>
+
+        <!-- Site Detail Inspection Drawer -->
+        <section id="detail-panel" class="detail-panel hidden" aria-label="Selected heritage site details" aria-live="polite">
+          <button type="button" id="close-detail-btn" class="detail-close-btn" aria-label="Close site details">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+          <div id="detail-content" class="detail-content"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Native Modal Dialog: Add / Edit Heritage Site -->
+  <dialog id="site-dialog" class="atlas-dialog" closedby="any" aria-labelledby="dialog-title">
+    <form id="site-form" class="dialog-form" novalidate>
+      <header class="dialog-header">
+        <div>
+          <p class="dialog-eyebrow">Borjomi Heritage Registry</p>
+          <h2 id="dialog-title">Add Cultural Heritage Site</h2>
+        </div>
+        <button type="button" id="close-site-dialog" class="icon-btn" aria-label="Close dialog">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </header>
+
+      <div class="dialog-body">
+        <input type="hidden" id="site-id">
+        <div id="form-error-banner" class="form-error-banner hidden" role="alert"></div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="field-name">Site Name (English) <span class="req">*</span></label>
+            <input type="text" id="field-name" name="name" required maxlength="120" placeholder="e.g., Sakire Medieval Tower">
+          </div>
+          <div class="field">
+            <label for="field-georgian">Georgian Name <span class="opt">(ქართულად)</span></label>
+            <input type="text" id="field-georgian" name="georgianName" maxlength="120" placeholder="მაგ., საკირეს კოშკი" class="georgian-input">
+          </div>
+        </div>
+
+        <div class="form-grid-3">
+          <div class="field">
+            <label for="field-category">Heritage Category <span class="req">*</span></label>
+            <select id="field-category" name="category" required>
+              <option value="fortress">Fortresses & Towers</option>
+              <option value="church">Churches & Basilicas</option>
+              <option value="monastery">Monasteries & Ruins</option>
+              <option value="palace">Palaces & Historic Estates</option>
+              <option value="landmark">Bridges & Landmarks</option>
+              <option value="archaeological">Archaeological & Other</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="field-era">Century / Year Built</label>
+            <input type="text" id="field-era" name="era" maxlength="60" placeholder="e.g., 10th–11th Century">
+          </div>
+          <div class="field">
+            <label for="field-period">Historical Period</label>
+            <select id="field-period" name="periodBucket">
+              <option value="early-medieval">Early Medieval (4–10c)</option>
+              <option value="golden-age">Golden Age (11–13c)</option>
+              <option value="late-medieval">Late Medieval (14–18c)</option>
+              <option value="19th-20th-century">19th–20th Century</option>
+              <option value="other">Other / Unknown</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="field-condition">Preservation Status</label>
+            <select id="field-condition" name="condition">
+              <option value="Atmospheric Ruins">Atmospheric Ruins</option>
+              <option value="Preserved Structure">Preserved Structure</option>
+              <option value="Active Monastery">Active Monastery</option>
+              <option value="Active Monument">Active Monument</option>
+              <option value="Partially Restored">Partially Restored</option>
+              <option value="Archaeological Site">Archaeological Site</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="field-area">Village / Gorge Location</label>
+            <input type="text" id="field-area" name="area" maxlength="90" placeholder="e.g., Qvibisi, Borjomi Gorge">
+          </div>
+        </div>
+
+        <!-- Coordinates Picker Block -->
+        <fieldset class="coords-fieldset">
+          <legend>Map Coordinates <span class="req">*</span></legend>
+          <div class="coords-row">
+            <div class="field">
+              <label for="field-lat">Latitude (N)</label>
+              <input type="number" id="field-lat" name="lat" step="0.0001" min="40.5" max="44.0" required placeholder="41.8389">
+            </div>
+            <div class="field">
+              <label for="field-lng">Longitude (E)</label>
+              <input type="number" id="field-lng" name="lng" step="0.0001" min="39.5" max="47.0" required placeholder="43.3792">
+            </div>
+            <button type="button" id="pick-on-map-btn" class="btn btn-secondary pick-map-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              <span>Pick on Map</span>
+            </button>
+          </div>
+          <p class="field-hint">Tip: Borjomi Municipality sits roughly around 41.70°–41.92° N, 43.15°–43.60° E.</p>
+        </fieldset>
+
+        <div class="field">
+          <label for="field-summary">Short Summary <span class="req">*</span></label>
+          <input type="text" id="field-summary" name="summary" required maxlength="200" placeholder="One-sentence overview shown on the atlas card">
+        </div>
+
+        <div class="field">
+          <label for="field-description">Historical & Architectural Description</label>
+          <textarea id="field-description" name="description" rows="3" maxlength="2000" placeholder="History, inscriptions, frescoes, defensive purpose, or local legends…"></textarea>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="field-highlights">Key Highlights <span class="opt">(comma-separated)</span></label>
+            <input type="text" id="field-highlights" name="highlights" placeholder="Stone bell tower, Carved cross, Hilltop views">
+          </div>
+          <div class="field">
+            <label for="field-access">Visitor / Trail Notes</label>
+            <input type="text" id="field-access" name="accessNotes" placeholder="e.g., 20-min forest trail from village road">
+          </div>
+        </div>
+
+        <!-- Optional Photo Upload or URL -->
+        <div class="photo-section">
+          <label for="field-image-url">Photograph <span class="opt">(optional — paste URL or upload image)</span></label>
+          <div class="photo-inputs">
+            <input type="url" id="field-image-url" name="imageUrl" placeholder="https://example.com/photo.jpg">
+            <label class="btn btn-secondary file-upload-btn">
+              <input type="file" id="field-image-file" accept="image/*" class="sr-only">
+              <span>Upload Photo</span>
+            </label>
+          </div>
+          <div id="photo-preview-wrap" class="photo-preview-wrap hidden">
+            <img id="photo-preview-img" alt="Heritage site photo preview">
+            <button type="button" id="remove-photo-btn" class="text-btn danger">Remove photo</button>
+          </div>
+        </div>
+      </div>
+
+      <footer class="dialog-footer">
+        <button type="button" id="cancel-site-dialog" class="btn btn-ghost">Cancel</button>
+        <button type="submit" id="save-site-btn" class="btn btn-primary">Save to Borjomi Atlas</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Native Modal Dialog: Export / Import / Reset Data -->
+  <dialog id="data-dialog" class="atlas-dialog atlas-dialog-sm" closedby="any" aria-labelledby="data-dialog-title">
+    <div class="dialog-form">
+      <header class="dialog-header">
+        <div>
+          <p class="dialog-eyebrow">Atlas Collection</p>
+          <h2 id="data-dialog-title">Export, Import & Backup</h2>
+        </div>
+        <button type="button" id="close-data-dialog" class="icon-btn" aria-label="Close dialog">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </header>
+
+      <div class="dialog-body data-tools-body">
+        <p class="dialog-intro">
+          Your added heritage sites and edits are saved automatically in your browser. Export your atlas to back it up, share with researchers, or open in GIS tools.
+        </p>
+
+        <div class="data-card">
+          <h3>Export Atlas</h3>
+          <div class="data-btn-row">
+            <button type="button" id="export-json-btn" class="btn btn-secondary">Download JSON</button>
+            <button type="button" id="export-geojson-btn" class="btn btn-secondary">Download GeoJSON</button>
+          </div>
+        </div>
+
+        <div class="data-card">
+          <h3>Import Sites (JSON)</h3>
+          <p class="small-muted">Merge previously exported heritage sites into your current map without losing existing pins.</p>
+          <label class="btn btn-secondary file-upload-btn">
+            <input type="file" id="import-json-file" accept=".json,application/json" class="sr-only">
+            <span>Choose JSON File to Merge</span>
+          </label>
+        </div>
+
+        <div class="data-card danger-card">
+          <h3>Reset to Curated Defaults</h3>
+          <p class="small-muted">Restores the 17 original Borjomi heritage landmarks and clears custom additions.</p>
+          <button type="button" id="reset-defaults-btn" class="btn btn-danger-outline">Reset Atlas Data</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Toast Notification Region -->
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Leaflet Script & App Modules -->
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+/**
+ * Curated Cultural Heritage Sites of Borjomi Municipality & Historical Tori Gorge, Georgia.
+ * Coordinates verified against geographic registries and historical records.
+ */
+
+window.BORJOMI_CATEGORIES = {
+  fortress: {
+    id: 'fortress',
+    label: 'Fortresses & Towers',
+    georgian: 'ციხესიმაგრეები',
+    color: '#9c2f27',
+    bgSoft: '#f9e8e6',
+    iconSvg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21h16"/><path d="M5 21V9h14v12"/><path d="M5 9V5h3v2h2.5V5h3v2H16V5h3v4"/><path d="M10 21v-5a2 2 0 0 1 4 0v5"/><path d="M8.5 12h.01M15.5 12h.01"/></svg>`
+  },
+  church: {
+    id: 'church',
+    label: 'Churches & Basilicas',
+    georgian: 'ეკლესიები',
+    color: '#b47a1c',
+    bgSoft: '#fbf2df',
+    iconSvg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v5"/><path d="M9.5 4.5h5"/><path d="M8 10l4-3 4 3"/><path d="M6 21V11l6-4 6 4v10"/><path d="M3 21h18"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/></svg>`
+  },
+  monastery: {
+    id: 'monastery',
+    label: 'Monasteries & Ruins',
+    georgian: 'მონასტრები და ნანგრევები',
+    color: '#215c45',
+    bgSoft: '#e4f1ec',
+    iconSvg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V11a7 7 0 0 1 14 0v10"/><path d="M9 21v-7a3 3 0 0 1 6 0v7"/><path d="M12 4v2"/><path d="M5 11h14"/></svg>`
+  },
+  palace: {
+    id: 'palace',
+    label: 'Palaces & Historic Estates',
+    georgian: 'სასახლეები და მუზეუმები',
+    color: '#344e7a',
+    bgSoft: '#e8eef8',
+    iconSvg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V9l7-4 7 4v12"/><path d="M9 21v-5h6v5"/><path d="M8 12h.01M12 12h.01M16 12h.01"/><path d="M12 2v3"/></svg>`
+  },
+  landmark: {
+    id: 'landmark',
+    label: 'Bridges & Landmarks',
+    georgian: 'ხიდები და ძეგლები',
+    color: '#1b6b73',
+    bgSoft: '#e3f2f4',
+    iconSvg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 16h20"/><path d="M4 16v-3a8 8 0 0 1 16 0v3"/><path d="M6 16v4M18 16v4"/><path d="M9 16v-5M12 16v-6M15 16v-5"/></svg>`
+  },
+  archaeological: {
+    id: 'archaeological',
+    label: 'Archaeological & Other',
+    georgian: 'არქეოლოგიური ძეგლები',
+    color: '#6b4c3b',
+    bgSoft: '#f2eae4',
+    iconSvg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M7 20l1.5-10h7L17 20"/><path d="M9 10V6l3-2 3 2v4"/><path d="M10 15h4"/></svg>`
+  }
+};
+
+window.BORJOMI_DEFAULT_SITES = [
+  {
+    id: 'green-monastery',
+    name: 'Green Monastery (Chitakhevi St. George)',
+    georgianName: 'მწვანე მონასტერი (ჩითახევის წმ. გიორგი)',
+    category: 'monastery',
+    era: '9th–10th Century',
+    periodBucket: 'early-medieval',
+    condition: 'Active Monastery',
+    area: 'Chitakhevi Gorge',
+    lat: 41.8104,
+    lng: 43.3099,
+    summary: 'Secluded 9th-century three-nave basilica hidden inside a lush forested gorge, built by disciples of St. Gregory of Khandzta.',
+    description: 'Nestled deep in the mossy woods of Borjomi-Kharagauli National Park, the Green Monastery (Chitakhevi St. George) is one of Georgia\'s most atmospheric medieval sanctuaries. Constructed from roughly hewn greenish stone without mortar embellishments, the complex includes a 9th-century basilica, a richly carved 14th-century two-story bell tower, and monastic cells. In the 16th century, Shah Tahmasp\'s armies martyred the resident monks; local tradition links the reddish pebbles in the adjacent mountain stream to their memory.',
+    highlights: ['9th-century three-nave stone basilica', 'Carved 14th-century bell tower', 'Forest spring & red-pebble stream'],
+    accessNotes: '12 km southwest of Borjomi off the Akhaltsikhe highway; short flat forest walk from the trailhead.',
+    imageUrl: '',
+    isCustom: false
+  },
+  {
+    id: 'timotesubani-monastery',
+    name: 'Timotesubani Monastery (Dormition Church)',
+    georgianName: 'ტიმოთესუბნის მონასტერი',
+    category: 'church',
+    era: '12th–13th Century',
+    periodBucket: 'golden-age',
+    condition: 'Active Monastery',
+    area: 'Timotesubani Village',
+    lat: 41.8106,
+    lng: 43.5183,
+    summary: 'Masterpiece of Georgia\'s Golden Age built from glowing pink stone, celebrated for its extraordinarily preserved medieval frescoes.',
+    description: 'Erected between 1195 and 1215 under the patronage of the noble Shalva Toreli-Akhaltsikheli during Queen Tamar\'s Golden Age, the Church of the Dormition at Timotesubani is an architectural jewel of the Borjomi Gorge. Its soaring cross-in-square cupola rises from warm rose-pink Georgian brick and tuff stone. Inside, vibrant early 13th-century murals depict intricate theological cycles and saints with rare chromatic preservation.',
+    highlights: ['Queen Tamar era cross-in-square dome', 'Complete 13th-century interior fresco program', 'Medieval rock-cut cells on nearby cliffs'],
+    accessNotes: 'Accessible by paved road via Tsagveri, about 17 km east of Borjomi.',
+    imageUrl: '',
+    isCustom: false
+  },
+  {
+    id: 'gogia-fortress',
+    name: 'Gogia Fortress',
+    georgianName: 'გოგიას ციხე',
+    category: 'fortress',
+    era: '14th Century',
+    periodBucket: 'late-medieval',
+    condition: 'Atmospheric Ruins',
+    area: 'Northwestern Borjomi',
+    lat: 41.8414,
+    lng: 43.3764,
+    summary: 'Hilltop stone citadel watching over the northern entrance to Borjomi with sweeping views across the Mtkvari valley.',
+    description: 'Perched on a steep wooded promontory above the left bank of the Mtkvari River, Gogia Fortress formed part of the feudal Avalishvili defense network protecting the Borjomi Gorge. Built of rough local stone with thick defensive curtain walls and a rectangular watchtower, it worked in visual signal contact with Petre Fortress across the valley to warn of approaching armies.',
+    highlights: ['Thick medieval curtain walls & tower', 'Strategic signal line with Petre Fortress', 'Panoramic overlook of Borjomi town'],
+    accessNotes: '15–20 minute steep uphill trail from the northwestern quarter of Borjomi.',
+    imageUrl: '',
+    isCustom: false
+  },
+  {
+    id: 'petre-fortress',
+    name: 'Petre Fortress (Petres Tsikhe)',
+    georgianName: 'პეტრეს ციხე',
+    category: 'fortress',
+    era: '11th–12th Century',
+    periodBucket: 'golden-age',
+    condition: 'Atmospheric Ruins',
+    area: 'Likani / Right Bank of Mtkvari',
+    lat: 41.8244,
+    lng: 43.3662,
+    summary: 'Dramatic cliffside stronghold guarding the narrowest strategic corridor of the Borjomi Gorge opposite Likani.',
+    description: 'Crowning an imposing rocky outcrop directly opposite Likani, Petre Fortress (originally called Kvaris Tsikhe) controlled the vital medieval trade and military highway linking Kartli with Samtskhe-Javakheti. Archaeological remnants include inner citadel bastions, subterranean water cisterns, stone vaults, and traces of residential barracks belonging to the noble Avalishvili lords.',
+    highlights: ['Multi-tiered citadel & cliff ramparts', 'Medieval stone water cisterns', 'Commanding views over Likani and the Mtkvari'],
+    accessNotes: 'Short but rugged climb from the right bank across from Likani.',
+    imageUrl: '',
+    isCustom: false
+  },
+  {
+    id: 'likani-monastery-ruins',
+    name: 'Likani Monastery Ruins',
+    georgianName: 'ლიკანის ღვთისმშობლის მონასტერი',
+    category: 'monastery',
+    era: '8th–9th & 16th Century',
+    periodBucket: 'early-medieval',
+    condition: 'Atmospheric Ruins',
+    area: 'Akhoebistskali Valley, Likani',
+    lat: 41.8391,
+    lng: 43.3368,
+    summary: 'Moss-draped medieval monastery ruins featuring a 16th-century stone bell tower tucked in a quiet wooded valley.',
+    description: 'Hidden roughly two kilometers up the serene Akhoebistskali stream behind Likani, this historic monastic site preserves the evocative ruins of an early medieval hall church dedicated to the Mother of God alongside a remarkably stately 16th-century two-story bell tower. Fragments of Asomtavruli inscriptions and carved reliefs testify to centuries of liturgical life in the gorge.',
+    highlights: ['16th-century carved stone bell tower', 'Early medieval basilica foundations', 'Asomtavruli lapidary inscriptions'],
+    accessNotes: 'Reached via a scenic forest trail starting from the edge of Likani.',
+    imageUrl: '',
+    isCustom: false
+  },
+  {
+    id: 'kvabiskhevi-church',
+    name: 'Kvabiskhevi Assumption Church',
+    georgianName: 'ქვაბისხევის მიძინების ეკლესია',
+    category: 'church',
+    era: '8th–9th Century',
+    periodBucket: 'early-medieval',
+    condition: 'Preserved Structure',
+    area: 'Kvabiskhevi Valley',
+    lat: 41.7868,
+    lng: 43.2391,
+    summary: 'Ancient cliffside three-nave basilica famed for a rare medieval fresco believed by scholars to depict Shota Rustaveli.',
+    description: 'Standing on a rocky terrace overlooking the Kvabiskhevi gorge, the Church of the Dormition (Mariamtsminda) dates to the 8th–9th centuries. Its most celebrated treasure is a 12th–13th century donor mural on the northern wall showing a nobleman named "Shota" alongside a woman named "Ia", which many Georgian art historians connect to the great epic poet Shota Rustaveli and his mother.',
+    highlights: ['Historic "Shota and Ia" medieval fresco', '8th–9th century terraced basilica', 'Dramatic forested canyon setting'],
+    accessNotes: 'Located near Kvabiskhevi village, ~20 km southwest of Borjomi; short uphill path from the village.',
+    imageUrl: '',
+    isCustom: false
+  },
+  {
+    id: 'daba-st-george',
+    name: 'Daba St. George Church',
+    georgianName: 'დაბის წმინდა გიორგის ეკლესია',
+    category: 'church',
+    era: '1333 AD',
+    periodBucket: 'late-medieval',
+    condition: 'Preserved Structure',
+    area: 'Daba Village',
+    lat: 41.8133,
+    lng: 43.4504,
+    summary: 'Exquisitely carved 14th-century stone church tucked directly beneath an overhanging cliff face in deep woodland.',
+    description: 'Built in 1333 during the reign of King George V the Brilliant by his Royal Treasurer, Daba St. George is a single-nave hall church sheltered under a dramatic forest rock face. Its western portal and window frames display delicate interlaced stone carvings and decorative stalactite-like cornices that showcase the artistic richness of 14th-century Georgian masonry.',
+    highlights: ['Dated 1333 dedicatory inscription', 'Intricate relief-carved western facade', 'Cliff-sheltered woodland sanctuary'],
+    accessNotes: 'Follow the forest lane from Daba village (~12 km southeast of Borjomi).',
+    imageUrl: '',
+    isCustom: false
+  },
+  {
+    id: 'sadgeri-church',
+    name: 'Sadgeri St. George Church',
+    georgianName: 'სადგერის წმინდა გიორგის ეკლესია',
+    category: 'church',
+    era: '15th Century',
+    periodBucket: 'late-medieval',
+    condition: 'Active Monastery',
+    area: 'Sadgeri Plateau',
+    lat: 41.8072,
+    lng: 43.4139,
+    summary: 'Historic hillside sanctuary on the Sadgeri plateau, renowned for the medieval Sadgeri Processional Cross.',
+    description: 'Rising above the Borjomula valley on the high plateau of Sadgeri, this 15th-century Georgian Orthodox church is a longstanding pilgrimage center of Tori. Historically it housed the celebrated chased-silver Sadgeri Cross (now preserved in the Georgian National Museum) depicting scenes from the life of St. George. Nearby trails lead to ancient ruins and natural thermal springs.',
+    highlights: ['15th-century hall church architecture', 'Historical home of the Sadgeri Cross', 'Scenic plateau overlooking Borjomi Gorge'],
+    accessNotes: '7 km from Borjomi along the plateau road above Central Park.',
+    imageUrl: '',
+    isCustom: false
+  },
+  {
+    id: 'nedzvi-basilica-ruins',
+    name: 'Nedzvi Church Ruins',
+    georgianName: 'ნეძვის ეკლესიის ნანგრევები',
+    category: 'monastery',
+    era: '9th Century',
+    periodBucket: 'early-medieval',
+    condition: 'Atmospheric Ruins',
+    area: 'Nedzvi Managed Reserve',
+    lat: 41.8815,
+    lng: 43.5142,
+    summary: 'Monumental 9th-century three-church basilica ruins built by St. Teodore, disciple of Gregory of Khandzta.',
+    description: 'Deep in the untouched spruce and fir forest of the Nedzvi Managed Reserve lie the impressive stone ruins of the largest three-church basilica in Georgia. Founded in the 850s by Teodore, a disciple of the renowned monastic reformer St. Gregory of Khandzta, the monument reflects the Tao-Klarjeti monastic tradition brought into the heart of Kartli and Tori.',
+    highlights: ['Largest 9th-century three-church basilica in Georgia', 'Tao-Klarjeti monastic school heritage', 'Pristine Nedzvi forest reserve setting'],
+    accessNotes: 'Hike or 4x4 track into the Nedzvi valley northeast of Akhaldaba and Borjomi.',
+    imageUrl: '',
+    isCustom: false
+  },
+  {
+    id: 'tsikhisjvari-fortress',
+    name: 'Tsikhisjvari Fortress',
+    georgianName: 'ციხისჯვრის ციხე',
+    category: 'fortress',
+    era: '11th Century',
+    periodBucket: 'golden-age',
+    condition: 'Atmospheric Ruins',
+    area: 'Tsikhisjvari Highland',
+    lat: 41.7199,
+    lng: 43.4438,
+    summary: 'High-altitude medieval fortress guarding the Trialeti mountain passes between Tori and Javakheti.',
+    description: 'Standing on an elevated rocky crest in the highland village of Tsikhisjvari (literally "Cross of the Fortress"), this 11th-century citadel served as a vital defensive bastion for the Toreli feudal house. Its ruined basalt walls, circular corner tower, and nearby medieval church foundations command sweeping alpine vistas across the Trialeti Range.',
+    highlights: ['11th-century Toreli highland bastion', 'Basalt watchtower & defensive walls', 'Historic mountain pass route to Bakuriani'],
+    accessNotes: 'Drive south via Bakuriani or Sakire into the Tsikhisjvari valley.',
+    imageUrl: '',
+    isCustom: false
+  },
+  {
+    id: 'atskuri-fortress',
+    name: 'Atskuri Fortress',
+    georgianName: 'აწყურის ციხე',
+    category: 'fortress',
+    era: '9th–10th Century',
+    periodBucket: 'early-medieval',
+    condition: 'Atmospheric Ruins',
+    area: 'Southern Gateway of Borjomi Gorge',
+    lat: 41.7282,
+    lng: 43.1658,
+    summary: 'Colossal medieval cliff-top citadel defending the southern entrance to the Borjomi Gorge along the Mtkvari River.',
+    description: 'Strategically anchored on a sheer crag above the Mtkvari River at the southern mouth of the Borjomi Gorge, Atskuri Fortress was one of medieval Georgia\'s premier military strongholds. First documented in the 11th century and continuously fortified through the 16th century, its labyrinth of stone ramparts, vaulted tunnel entrance, and towering keep guarded the route into central Kartli for centuries.',
+    highlights: ['Rock-cut arched tunnel entrance', 'Towering citadel walls above the Mtkvari', 'Key guardian of the southern gorge passage'],
+    accessNotes: 'Right beside the Borjomi–Akhaltsikhe highway, 28 km southwest of Borjomi.',
+    imageUrl: '',
+    isCustom: false
+  },
+  {
+    id: 'atskuri-cathedral-ruins',
+    name: 'Atskuri Cathedral Ruins',
+    georgianName: 'აწყურის ღვთისმშობლის ტაძარი',
+    category: 'monastery',
+    era: '10th–14th Century',
+    periodBucket: 'golden-age',
+    condition: 'Partially Restored',
+    area: 'Atskuri Village',
+    lat: 41.7242,
+    lng: 43.1667,
+    summary: 'Grand episcopal cathedral ruins historically revered as the resting place of the miraculous Atskuri Icon of the Virgin.',
+    description: 'Once the largest domed cathedral in medieval Georgia and seat of the influential Bishops of Atskuri, this monumental church suffered devastation from earthquakes and invasions. Today its soaring stone apse, sculpted arches, and ongoing conservation works reveal the scale of an ecclesiastical landmark woven deeply into Georgian chronicles since the apostolic mission of St. Andrew.',
+    highlights: ['Monumental medieval cathedral apse', 'Historic seat of the Atskuri Diocese', 'Finely carved stone arch fragments'],
+    accessNotes: 'Located in Atskuri village, a few hundred meters south of Atskuri Fortress.',
+    imageUrl: '',
+    isCustom: false
+  },
+  {
+    id: 'likani-romanov-palace',
+    name: 'Likani Palace (Romanov Summer Residence)',
+    georgianName: 'ლიკანის სასახლე',
+    category: 'palace',
+    era: '1892–1895',
+    periodBucket: '19th-20th-century',
+    condition: 'Preserved Structure',
+    area: 'Likani Park',
+    lat: 41.8280,
+    lng: 43.3644,
+    summary: 'Moorish-Revival riverside palace designed by architect Leontiy Benois amid a botanical estate on the Mtkvari.',
+    description: 'Commissioned by Grand Duke Nicholas Mikhailovich of Russia and crafted between 1892 and 1895 by celebrated architect Leontiy Benois, Likani Palace stands within a grand forested park along the Mtkvari River. Powered historically by Georgia\'s first hydroelectric station, the palace features ornate loggias, carved timber interiors, and a storied collection of 19th-century decorative art.',
+    highlights: ['Moorish-Revival architecture by Leontiy Benois', 'Site of Georgia\'s first hydroelectric plant (1898)', 'Historic riverside botanical park'],
+    accessNotes: 'Located along the Mtkvari bank in Likani, 3 km west of central Borjomi.',
+    imageUrl: '',
+    isCustom: false
+  },
+  {
+    id: 'firuza-palace',
+    name: 'Firuza (Mirza Riza Khan Residence)',
+    georgianName: 'ფირუზა (მირზა-რიზა-ხანის სახლი)',
+    category: 'palace',
+    era: '1892',
+    periodBucket: '19th-20th-century',
+    condition: 'Preserved Structure',
+    area: 'Borjomi Central Park Entrance',
+    lat: 41.8364,
+    lng: 43.3902,
+    summary: 'Iconic turquoise-accented 1892 mansion fusing Persian, Georgian, and European woodwork at the park gates.',
+    description: 'Built in 1892 as the summer retreat of Mirza Riza Khan, Persia\'s Consul-General to the Caucasus, "Firuza" (meaning Turquoise) is Borjomi\'s most recognizable architectural jewel. Its luminous blue-turquoise timber balconies, mirrored ceilings, Persian inscriptions, and delicate carved fretwork celebrate the cosmopolitan cultural crossroads of 19th-century Georgia.',
+    highlights: ['Intricate turquoise carved wooden balconies', 'Mosaic-mirrored ceremonial ceiling', 'Fusion of Georgian, Persian & European styles'],
+    accessNotes: 'Situated directly at the entrance to Borjomi Central Park on Baratashvili Street.',
+    imageUrl: '',
+    isCustom: false
+  },
+  {
+    id: 'borjomi-local-lore-museum',
+    name: 'Borjomi Museum of Local Lore',
+    georgianName: 'ბორჯომის მხარეთმცოდნეობის მუზეუმი',
+    category: 'palace',
+    era: '1890',
+    periodBucket: '19th-20th-century',
+    condition: 'Active Monument',
+    area: 'Central Borjomi',
+    lat: 41.8415,
+    lng: 43.3783,
+    summary: 'Neo-Gothic 1890 Romanov chancellery housing Bronze Age artifacts, medieval Georgian weapons, and mineral water history.',
+    description: 'Housed in the distinctive 1890 Neo-Gothic chancellery building designed by German architect W. Schweier, the Borjomi Museum of Local Lore is one of Georgia\'s oldest regional museums (established 1926). Its galleries safeguard more than 40,000 items, including Colchian and Bronze Age bronze axes discovered in Borjomi, medieval Georgian stonework, imperial porcelain, and early mineral water bottling artifacts.',
+    highlights: ['1890 Neo-Gothic heritage building', 'Bronze Age & medieval Tori archaeological finds', '40,000+ historical & ethnographic artifacts'],
+    accessNotes: '5 St. Nino Street in central Borjomi; open Tuesday–Sunday.',
+    imageUrl: '',
+    isCustom: false
+  },
+  {
+    id: 'eiffel-bridge-tsagveri',
+    name: 'Eiffel Bridge (Tsagveri–Tsemi Viaduct)',
+    georgianName: 'ეიფელის ხიდი (წაღვერი–ცემი)',
+    category: 'landmark',
+    era: '1902',
+    periodBucket: '19th-20th-century',
+    condition: 'Preserved Structure',
+    area: 'Tsagveri–Tsemi Gorge',
+    lat: 41.8010,
+    lng: 43.4704,
+    summary: 'Riveted iron truss railway viaduct commissioned from Gustave Eiffel\'s workshop for the historic Kukushka mountain train.',
+    description: 'Spanning the deep forested canyon of the Tsemistskali River between Tsagveri and Tsemi, this soaring iron lattice bridge was ordered from French engineering pioneer Gustave Eiffel and assembled in Georgia in 1902. It carries the legendary narrow-gauge "Kukushka" railway linking Borjomi to the alpine resort of Bakuriani, standing as a celebrated monument of industrial heritage.',
+    highlights: ['Designed in Gustave Eiffel\'s workshop (1902)', 'Historic Borjomi–Bakuriani narrow-gauge railway', 'Dramatic iron truss over Tsemistskali canyon'],
+    accessNotes: 'Visible along the Tsagveri–Tsemi road, ~14 km east of Borjomi.',
+    imageUrl: '',
+    isCustom: false
+  },
+  {
+    id: 'gogichaant-ghele',
+    name: 'Gogichaant Ghele (Megalithic Stone Halls)',
+    georgianName: 'გოგიჩაანთ ღელის ნასოფლარი',
+    category: 'archaeological',
+    era: 'Ancient – Medieval',
+    periodBucket: 'early-medieval',
+    condition: 'Archaeological Site',
+    area: 'Chobiskhevi Slopes',
+    lat: 41.7880,
+    lng: 43.3250,
+    summary: 'Rare terraced cyclopean settlement featuring dry-stacked volcanic stone tholos halls, wine presses, and medieval ruins.',
+    description: 'Situated on forested mountain terraces roughly 2.5 km northeast of Chobiskhevi, Gogichaant Ghele (also called Nadikrebi) is a Georgian Cultural Monument of National Importance. Its remarkable architecture preserves ancient dry-stone cone-domed (darbazi/tholos-style) halls built from volcanic boulders alongside residential chambers, stone grain silos, medieval wine presses, and a ruined village church.',
+    highlights: ['Dry-stacked cyclopean stone cone-domed halls', 'Ancient agricultural terraces & stone wine presses', 'Monument of National Importance in Georgia'],
+    accessNotes: 'Forested mountain hike ~2.5 km northeast above Chobiskhevi village.',
+    imageUrl: '',
+    isCustom: false
+  }
+];
+
+  </script>
+  <script>
+/**
+ * Borjomi Heritage Atlas — Main Application Logic
+ * Interactive Leaflet map, filtering, pin placement, localStorage persistence, and GeoJSON export.
+ */
+
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'borjomi_heritage_atlas_v1';
+  const THEME_KEY = 'borjomi_atlas_theme';
+  const BORJOMI_CENTER = [41.816, 43.368];
+  const BORJOMI_ZOOM = 11;
+
+  const CATEGORIES = window.BORJOMI_CATEGORIES;
+  const DEFAULT_SITES = window.BORJOMI_DEFAULT_SITES;
+
+  // Application State
+  const state = {
+    sites: [],
+    selectedId: null,
+    searchQuery: '',
+    activeCategories: new Set(), // empty = all categories
+    eraFilter: 'all',
+    customOnly: false,
+    basemap: 'topo',
+    dropPinMode: false,
+    returningToDialog: false,
+    uploadedImageDataUrl: ''
+  };
+
+  // Leaflet References
+  let map = null;
+  let activeTileLayer = null;
+  const markersById = new Map();
+  let tempPinMarker = null;
+
+  // Basemap Tile Definitions (Free, No API Key Required)
+  const BASEMAPS = {
+    topo: {
+      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+      attribution: 'Tiles &copy; Esri &mdash; Topographic Relief',
+      maxZoom: 18,
+      darkenInDarkMode: true
+    },
+    voyager: {
+      url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+      maxZoom: 19,
+      darkenInDarkMode: true
+    },
+    satellite: {
+      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics',
+      maxZoom: 18,
+      darkenInDarkMode: false
+    },
+    light: {
+      url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+      maxZoom: 19,
+      darkenInDarkMode: true
+    }
+  };
+
+  // DOM Cache
+  const dom = {
+    sidebar: document.getElementById('atlas-sidebar'),
+    sidebarToggle: document.getElementById('sidebar-toggle'),
+    searchInput: document.getElementById('search-input'),
+    clearSearchBtn: document.getElementById('clear-search-btn'),
+    categoryChips: document.getElementById('category-chips'),
+    resetFiltersBtn: document.getElementById('reset-filters-btn'),
+    eraFilter: document.getElementById('era-filter'),
+    customOnlyFilter: document.getElementById('custom-only-filter'),
+    siteCountLabel: document.getElementById('site-count-label'),
+    customCountBadge: document.getElementById('custom-count-badge'),
+    siteList: document.getElementById('site-list'),
+
+    mapEl: document.getElementById('map'),
+    dropPinBtn: document.getElementById('drop-pin-btn'),
+    dropPinBanner: document.getElementById('drop-pin-banner'),
+    cancelDropPinBtn: document.getElementById('cancel-drop-pin'),
+    addSiteBtn: document.getElementById('add-site-btn'),
+    fitAllBtn: document.getElementById('fit-all-btn'),
+    centerBorjomiBtn: document.getElementById('center-borjomi-btn'),
+    coordsReadout: document.getElementById('coords-readout'),
+    basemapBtns: document.querySelectorAll('.basemap-btn'),
+
+    detailPanel: document.getElementById('detail-panel'),
+    detailContent: document.getElementById('detail-content'),
+    closeDetailBtn: document.getElementById('close-detail-btn'),
+
+    siteDialog: document.getElementById('site-dialog'),
+    dialogTitle: document.getElementById('dialog-title'),
+    siteForm: document.getElementById('site-form'),
+    formErrorBanner: document.getElementById('form-error-banner'),
+    closeSiteDialogBtn: document.getElementById('close-site-dialog'),
+    cancelSiteDialogBtn: document.getElementById('cancel-site-dialog'),
+    pickOnMapBtn: document.getElementById('pick-on-map-btn'),
+    saveSiteBtn: document.getElementById('save-site-btn'),
+
+    fieldId: document.getElementById('site-id'),
+    fieldName: document.getElementById('field-name'),
+    fieldGeorgian: document.getElementById('field-georgian'),
+    fieldCategory: document.getElementById('field-category'),
+    fieldEra: document.getElementById('field-era'),
+    fieldPeriod: document.getElementById('field-period'),
+    fieldCondition: document.getElementById('field-condition'),
+    fieldArea: document.getElementById('field-area'),
+    fieldLat: document.getElementById('field-lat'),
+    fieldLng: document.getElementById('field-lng'),
+    fieldSummary: document.getElementById('field-summary'),
+    fieldDescription: document.getElementById('field-description'),
+    fieldHighlights: document.getElementById('field-highlights'),
+    fieldAccess: document.getElementById('field-access'),
+    fieldImageUrl: document.getElementById('field-image-url'),
+    fieldImageFile: document.getElementById('field-image-file'),
+    photoPreviewWrap: document.getElementById('photo-preview-wrap'),
+    photoPreviewImg: document.getElementById('photo-preview-img'),
+    removePhotoBtn: document.getElementById('remove-photo-btn'),
+
+    dataToolsBtn: document.getElementById('data-tools-btn'),
+    dataDialog: document.getElementById('data-dialog'),
+    closeDataDialogBtn: document.getElementById('close-data-dialog'),
+    exportJsonBtn: document.getElementById('export-json-btn'),
+    exportGeojsonBtn: document.getElementById('export-geojson-btn'),
+    importJsonFile: document.getElementById('import-json-file'),
+    resetDefaultsBtn: document.getElementById('reset-defaults-btn'),
+
+    themeToggle: document.getElementById('theme-toggle'),
+    toastRegion: document.getElementById('toast-region')
+  };
+
+  /* --------------------------------------------------------------------------
+     Utilities: Escaping, Validation, Storage, Toasts
+     -------------------------------------------------------------------------- */
+
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function sanitizeImageUrl(url) {
+    const trimmed = String(url ?? '').trim();
+    if (!trimmed) return '';
+    if (/^https?:\/\//i.test(trimmed) || /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(trimmed)) {
+      return trimmed;
+    }
+    return '';
+  }
+
+  function getCategory(catId) {
+    return CATEGORIES[catId] || CATEGORIES.archaeological;
+  }
+
+  function generateId(name) {
+    const slug = String(name || 'site')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '')
+      .slice(0, 32);
+    return `custom-${slug || 'heritage'}-${Date.now().toString(36)}`;
+  }
+
+  function formatCoords(lat, lng) {
+    return `${Number(lat).toFixed(4)}° N, ${Number(lng).toFixed(4)}° E`;
+  }
+
+  function showToast(message, isError = false) {
+    const toast = document.createElement('div');
+    toast.className = `toast${isError ? ' toast-error' : ''}`;
+    toast.textContent = message;
+    dom.toastRegion.appendChild(toast);
+    setTimeout(() => {
+      toast.style.opacity = '0';
+      toast.style.transition = 'opacity 0.25s ease';
+      setTimeout(() => toast.remove(), 260);
+    }, 3200);
+  }
+
+  function loadSites() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        return DEFAULT_SITES.map(s => ({ ...s }));
+      }
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed.filter(isValidSiteObject);
+      }
+    } catch (err) {
+      console.warn('Could not load saved sites from localStorage:', err);
+    }
+    return DEFAULT_SITES.map(s => ({ ...s }));
+  }
+
+  function saveSites() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.sites));
+      return true;
+    } catch (err) {
+      console.error('Failed to save sites:', err);
+      showToast('Storage full — try removing large uploaded photos.', true);
+      return false;
+    }
+  }
+
+  function isValidSiteObject(obj) {
+    return (
+      obj &&
+      typeof obj === 'object' &&
+      typeof obj.name === 'string' &&
+      obj.name.trim().length > 0 &&
+      Number.isFinite(Number(obj.lat)) &&
+      Number.isFinite(Number(obj.lng))
+    );
+  }
+
+  /* --------------------------------------------------------------------------
+     Theme Management
+     -------------------------------------------------------------------------- */
+
+  function initTheme() {
+    const saved = localStorage.getItem(THEME_KEY);
+    const theme = saved === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', theme);
+  }
+
+  function toggleTheme() {
+    const current = document.documentElement.getAttribute('data-theme');
+    const next = current === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem(THEME_KEY, next);
+    updateTileDarkenClass();
+  }
+
+  function updateTileDarkenClass() {
+    const def = BASEMAPS[state.basemap];
+    dom.mapEl.classList.toggle('darken-tiles', Boolean(def && def.darkenInDarkMode));
+  }
+
+  /* --------------------------------------------------------------------------
+     Map Initialization & Custom Pins
+     -------------------------------------------------------------------------- */
+
+  function initMap() {
+    if (typeof L === 'undefined') {
+      dom.mapEl.innerHTML = `<div class="empty-state"><h3>Map Library Unavailable</h3><p>Leaflet could not load. Please check your internet connection and reload.</p></div>`;
+      return;
+    }
+
+    map = L.map('map', {
+      center: BORJOMI_CENTER,
+      zoom: BORJOMI_ZOOM,
+      zoomControl: false,
+      minZoom: 8,
+      maxZoom: 18
+    });
+
+    L.control.zoom({ position: 'topleft' }).addTo(map);
+    setBasemap('topo');
+
+    map.on('mousemove', (e) => {
+      dom.coordsReadout.textContent = `${formatCoords(e.latlng.lat, e.latlng.lng)} · Borjomi Gorge`;
+    });
+
+    map.on('click', (e) => {
+      if (!state.dropPinMode) return;
+      handleMapPinPick(e.latlng.lat, e.latlng.lng);
+    });
+  }
+
+  function setBasemap(key) {
+    if (!map || !BASEMAPS[key]) return;
+    state.basemap = key;
+    if (activeTileLayer) {
+      map.removeLayer(activeTileLayer);
+    }
+    const def = BASEMAPS[key];
+    activeTileLayer = L.tileLayer(def.url, {
+      attribution: def.attribution,
+      maxZoom: def.maxZoom
+    }).addTo(map);
+
+    dom.basemapBtns.forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.basemap === key);
+    });
+    updateTileDarkenClass();
+  }
+
+  function createPinIcon(site, isSelected) {
+    const cat = getCategory(site.category);
+    const starBadge = site.isCustom ? `<span class="heritage-pin-star" title="Added by you">★</span>` : '';
+    // Extract inner paths of category SVG and embed directly inside the pin SVG so Leaflet CSS can never hide it
+    const innerIconPaths = cat.iconSvg
+      .replace(/^<svg[^>]*>/i, '')
+      .replace(/<\/svg>\s*$/i, '');
+
+    const html = `
+      <div class="heritage-pin${isSelected ? ' is-selected' : ''}" style="--pin-color: ${cat.color}">
+        <svg class="heritage-pin-shape" width="36" height="44" viewBox="0 0 36 44" fill="none" aria-hidden="true">
+          <path d="M18 42.5C18 42.5 33 27.6 33 16.8C33 8.5 26.3 2 18 2C9.7 2 3 8.5 3 16.8C3 27.6 18 42.5 18 42.5Z"
+                fill="${cat.color}" stroke="#ffffff" stroke-width="2.4"/>
+          <circle cx="18" cy="16.5" r="11.4" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
+          <svg x="9.5" y="8" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            ${innerIconPaths}
+          </svg>
+        </svg>
+        ${starBadge}
+      </div>
+    `;
+
+    return L.divIcon({
+      className: 'heritage-marker-wrapper',
+      html,
+      iconSize: [38, 46],
+      iconAnchor: [19, 44],
+      tooltipAnchor: [0, -40]
+    });
+  }
+
+  function renderMarkers(filteredSites) {
+    if (!map) return;
+
+    // Clear previous markers
+    markersById.forEach(marker => map.removeLayer(marker));
+    markersById.clear();
+
+    filteredSites.forEach(site => {
+      const isSelected = site.id === state.selectedId;
+      const marker = L.marker([site.lat, site.lng], {
+        icon: createPinIcon(site, isSelected),
+        zIndexOffset: isSelected ? 800 : (site.isCustom ? 200 : 0),
+        title: site.name
+      });
+
+      const tooltipHtml = `
+        <div>${escapeHtml(site.name)}</div>
+        <div style="font-size:0.7rem;opacity:0.72;font-weight:500;">${escapeHtml(site.era || getCategory(site.category).label)}</div>
+      `;
+
+      marker.bindTooltip(tooltipHtml, {
+        direction: 'top',
+        className: 'atlas-tooltip',
+        opacity: 0.96
+      });
+
+      marker.on('click', () => {
+        if (state.dropPinMode) return;
+        selectSite(site.id, true);
+      });
+
+      marker.addTo(map);
+      markersById.set(site.id, marker);
+    });
+  }
+
+  function fitMapToSites(sites) {
+    if (!map) return;
+    if (!sites || sites.length === 0) {
+      map.flyTo(BORJOMI_CENTER, BORJOMI_ZOOM, { duration: 0.7 });
+      return;
+    }
+    if (sites.length === 1) {
+      map.flyTo([sites[0].lat, sites[0].lng], 14, { duration: 0.7 });
+      return;
+    }
+    const bounds = L.latLngBounds(sites.map(s => [s.lat, s.lng]));
+    map.fitBounds(bounds, { padding: [56, 56], maxZoom: 14 });
+  }
+
+  /* --------------------------------------------------------------------------
+     Filtering & Rendering Catalog
+     -------------------------------------------------------------------------- */
+
+  function getFilteredSites() {
+    const q = state.searchQuery.trim().toLowerCase();
+    return state.sites.filter(site => {
+      if (state.activeCategories.size > 0 && !state.activeCategories.has(site.category)) {
+        return false;
+      }
+      if (state.eraFilter !== 'all' && (site.periodBucket || 'other') !== state.eraFilter) {
+        return false;
+      }
+      if (state.customOnly && !site.isCustom) {
+        return false;
+      }
+      if (q) {
+        const haystack = [
+          site.name,
+          site.georgianName,
+          site.area,
+          site.era,
+          site.condition,
+          site.summary,
+          site.description,
+          getCategory(site.category).label,
+          ...(site.highlights || [])
+        ].join(' ').toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderCategoryChips() {
+    const counts = {};
+    Object.keys(CATEGORIES).forEach(k => { counts[k] = 0; });
+    state.sites.forEach(s => {
+      const k = CATEGORIES[s.category] ? s.category : 'archaeological';
+      counts[k] = (counts[k] || 0) + 1;
+    });
+
+    dom.categoryChips.innerHTML = '';
+    Object.values(CATEGORIES).forEach(cat => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `category-chip${state.activeCategories.has(cat.id) ? ' active' : ''}`;
+      btn.style.setProperty('--chip-color', cat.color);
+      btn.setAttribute('aria-pressed', String(state.activeCategories.has(cat.id)));
+      btn.innerHTML = `
+        <span class="chip-dot" aria-hidden="true"></span>
+        <span>${escapeHtml(cat.label)}</span>
+        <span class="chip-count">${counts[cat.id] || 0}</span>
+      `;
+      btn.addEventListener('click', () => {
+        if (state.activeCategories.has(cat.id)) {
+          state.activeCategories.delete(cat.id);
+        } else {
+          state.activeCategories.add(cat.id);
+        }
+        renderAll();
+      });
+      dom.categoryChips.appendChild(btn);
+    });
+  }
+
+  function renderSiteList(filteredSites) {
+    const hasFilters = Boolean(
+      state.searchQuery.trim() ||
+      state.activeCategories.size > 0 ||
+      state.eraFilter !== 'all' ||
+      state.customOnly
+    );
+    dom.resetFiltersBtn.classList.toggle('hidden', !hasFilters);
+    dom.clearSearchBtn.classList.toggle('hidden', !state.searchQuery);
+
+    const total = state.sites.length;
+    const shown = filteredSites.length;
+    dom.siteCountLabel.textContent = shown === total
+      ? `Showing all ${total} heritage sites`
+      : `Showing ${shown} of ${total} sites`;
+
+    const customCount = state.sites.filter(s => s.isCustom).length;
+    dom.customCountBadge.textContent = `${customCount} added by you`;
+    dom.customCountBadge.classList.toggle('hidden', customCount === 0);
+
+    dom.siteList.innerHTML = '';
+
+    if (filteredSites.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.innerHTML = `
+        <h3>No Matching Monuments</h3>
+        <p>Try clearing a filter, or add a new Borjomi cultural heritage site to the atlas.</p>
+      `;
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'btn btn-primary';
+      addBtn.textContent = '+ Add Heritage Site';
+      addBtn.addEventListener('click', () => openSiteDialog());
+      empty.appendChild(addBtn);
+      dom.siteList.appendChild(empty);
+      return;
+    }
+
+    filteredSites.forEach(site => {
+      const cat = getCategory(site.category);
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.role = 'listitem';
+      card.className = `site-card${site.id === state.selectedId ? ' selected' : ''}`;
+      card.style.setProperty('--cat-color', cat.color);
+      card.dataset.siteId = site.id;
+
+      card.innerHTML = `
+        <div class="site-card-top">
+          <span class="site-card-cat">${cat.iconSvg}<span>${escapeHtml(cat.label)}</span></span>
+          ${site.era ? `<span class="site-card-era">${escapeHtml(site.era)}</span>` : ''}
+        </div>
+        <h3 class="site-card-title">${escapeHtml(site.name)}</h3>
+        ${site.georgianName ? `<div class="site-card-ka" lang="ka">${escapeHtml(site.georgianName)}</div>` : ''}
+        <p class="site-card-summary">${escapeHtml(site.summary || site.description || '')}</p>
+        <div class="site-card-footer">
+          <span>${escapeHtml(site.area || 'Borjomi Municipality')}</span>
+          ${site.isCustom
+            ? `<span class="user-pill">★ User Added</span>`
+            : `<span>${escapeHtml(site.condition || '')}</span>`}
+        </div>
+      `;
+
+      card.addEventListener('click', () => {
+        selectSite(site.id, true);
+        closeMobileSidebar();
+      });
+
+      dom.siteList.appendChild(card);
+    });
+  }
+
+  function renderAll() {
+    const filtered = getFilteredSites();
+    renderCategoryChips();
+    renderSiteList(filtered);
+    renderMarkers(filtered);
+  }
+
+  /* --------------------------------------------------------------------------
+     Site Selection & Detail Drawer
+     -------------------------------------------------------------------------- */
+
+  function selectSite(siteId, panToSite = false) {
+    const site = state.sites.find(s => s.id === siteId);
+    if (!site) {
+      closeDetailPanel();
+      return;
+    }
+
+    state.selectedId = siteId;
+    renderAll();
+    renderDetailPanel(site);
+
+    if (panToSite && map) {
+      const targetZoom = Math.max(map.getZoom(), 13);
+      if (window.innerWidth > 960 && !dom.detailPanel.classList.contains('hidden')) {
+        const panelWidth = dom.detailPanel.getBoundingClientRect().width || 360;
+        const point = map.project([site.lat, site.lng], targetZoom);
+        const offsetPoint = L.point(point.x + panelWidth / 2, point.y);
+        const offsetLatLng = map.unproject(offsetPoint, targetZoom);
+        map.flyTo(offsetLatLng, targetZoom, { duration: 0.65 });
+      } else {
+        map.flyTo([site.lat, site.lng], targetZoom, { duration: 0.65 });
+      }
+    }
+
+    // Scroll matching card into view gently
+    const activeCard = dom.siteList.querySelector(`[data-site-id="${CSS.escape(siteId)}"]`);
+    if (activeCard) {
+      activeCard.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  }
+
+  function renderDetailPanel(site) {
+    const cat = getCategory(site.category);
+    const safeImg = sanitizeImageUrl(site.imageUrl);
+    const gmapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${site.lat},${site.lng}`)}`;
+    const highlights = Array.isArray(site.highlights) ? site.highlights.filter(Boolean) : [];
+
+    const heroMarkup = safeImg
+      ? `
+        <div class="detail-hero has-photo" style="--hero-color: ${cat.color}">
+          <img class="detail-hero-photo" src="${escapeHtml(safeImg)}" alt="${escapeHtml(site.name)}">
+          <div class="detail-hero-overlay">
+            <div class="detail-badge-row">
+              <span class="detail-cat-badge">${cat.iconSvg}<span>${escapeHtml(cat.label)}</span></span>
+              ${site.isCustom ? `<span class="detail-cat-badge">★ Added by You</span>` : ''}
+            </div>
+            <h2>${escapeHtml(site.name)}</h2>
+            ${site.georgianName ? `<p class="detail-hero-ka" lang="ka">${escapeHtml(site.georgianName)}</p>` : ''}
+          </div>
+        </div>
+      `
+      : `
+        <div class="detail-hero" style="--hero-color: ${cat.color}">
+          <svg class="detail-hero-pattern" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+            <circle cx="60" cy="60" r="52" stroke="currentColor" stroke-width="2"/>
+            <circle cx="60" cy="60" r="38" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 4"/>
+            <path d="M60 14L72 48L106 60L72 72L60 106L48 72L14 60L48 48Z" fill="currentColor"/>
+          </svg>
+          <div class="detail-badge-row">
+            <span class="detail-cat-badge">${cat.iconSvg}<span>${escapeHtml(cat.label)}</span></span>
+            ${site.isCustom ? `<span class="detail-cat-badge">★ Added by You</span>` : ''}
+          </div>
+          <h2>${escapeHtml(site.name)}</h2>
+          ${site.georgianName ? `<p class="detail-hero-ka" lang="ka">${escapeHtml(site.georgianName)}</p>` : ''}
+        </div>
+      `;
+
+    dom.detailContent.innerHTML = `
+      ${heroMarkup}
+      <div class="detail-body">
+        <div class="detail-meta-grid">
+          <div class="meta-tile">
+            <span class="meta-tile-label">Century / Era</span>
+            <span class="meta-tile-value">${escapeHtml(site.era || 'Historical')}</span>
+          </div>
+          <div class="meta-tile">
+            <span class="meta-tile-label">Condition</span>
+            <span class="meta-tile-value">${escapeHtml(site.condition || 'Heritage Site')}</span>
+          </div>
+          <div class="meta-tile">
+            <span class="meta-tile-label">Location</span>
+            <span class="meta-tile-value">${escapeHtml(site.area || 'Borjomi Gorge')}</span>
+          </div>
+          <div class="meta-tile">
+            <span class="meta-tile-label">Category (KA)</span>
+            <span class="meta-tile-value georgian-script" lang="ka">${escapeHtml(cat.georgian)}</span>
+          </div>
+        </div>
+
+        <div class="detail-section">
+          <h3>Historical Overview</h3>
+          <p class="detail-narrative">${escapeHtml(site.description || site.summary || 'No description provided yet.')}</p>
+        </div>
+
+        ${highlights.length > 0 ? `
+          <div class="detail-section">
+            <h3>Architectural & Cultural Highlights</h3>
+            <ul class="highlights-list">
+              ${highlights.map(h => `<li>${escapeHtml(h)}</li>`).join('')}
+            </ul>
+          </div>
+        ` : ''}
+
+        ${site.accessNotes ? `
+          <div class="detail-section">
+            <h3>Access & Visiting Notes</h3>
+            <div class="access-box">${escapeHtml(site.accessNotes)}</div>
+          </div>
+        ` : ''}
+
+        <div class="coords-action-bar">
+          <span>${escapeHtml(formatCoords(site.lat, site.lng))}</span>
+          <div class="coords-action-links">
+            <button type="button" class="text-btn" id="copy-coords-btn">Copy</button>
+            <a href="${escapeHtml(gmapsUrl)}" target="_blank" rel="noopener noreferrer" class="text-btn">Google Maps ↗</a>
+          </div>
+        </div>
+
+        <div class="detail-actions">
+          <button type="button" id="detail-edit-btn" class="btn btn-secondary">Edit Details</button>
+          <button type="button" id="detail-delete-btn" class="btn btn-danger-outline">Delete Site</button>
+        </div>
+      </div>
+    `;
+
+    dom.detailPanel.classList.remove('hidden');
+
+    // Bind detail actions
+    const copyBtn = document.getElementById('copy-coords-btn');
+    if (copyBtn) {
+      copyBtn.addEventListener('click', async () => {
+        const text = `${site.lat.toFixed(5)}, ${site.lng.toFixed(5)}`;
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast(`Copied coordinates: ${text}`);
+        } catch {
+          showToast(text);
+        }
+      });
+    }
+
+    document.getElementById('detail-edit-btn').addEventListener('click', () => {
+      openSiteDialog({ editSite: site });
+    });
+
+    document.getElementById('detail-delete-btn').addEventListener('click', () => {
+      handleDeleteSite(site);
+    });
+  }
+
+  function closeDetailPanel() {
+    state.selectedId = null;
+    dom.detailPanel.classList.add('hidden');
+    renderAll();
+  }
+
+  /* --------------------------------------------------------------------------
+     Drop-Pin Placement Mode
+     -------------------------------------------------------------------------- */
+
+  function setDropPinMode(active, returningToDialog = false) {
+    state.dropPinMode = active;
+    state.returningToDialog = returningToDialog;
+
+    dom.dropPinBtn.setAttribute('aria-pressed', String(active));
+    dom.dropPinBanner.classList.toggle('hidden', !active);
+    dom.mapEl.classList.toggle('drop-pin-cursor', active);
+
+    if (active) {
+      closeMobileSidebar();
+      if (!returningToDialog) {
+        dom.detailPanel.classList.add('hidden');
+      }
+    } else if (tempPinMarker && map) {
+      map.removeLayer(tempPinMarker);
+      tempPinMarker = null;
+    }
+  }
+
+  function handleMapPinPick(lat, lng) {
+    const roundedLat = Number(lat.toFixed(5));
+    const roundedLng = Number(lng.toFixed(5));
+
+    if (map) {
+      if (tempPinMarker) map.removeLayer(tempPinMarker);
+      tempPinMarker = L.circleMarker([roundedLat, roundedLng], {
+        radius: 9,
+        color: '#ffffff',
+        weight: 3,
+        fillColor: '#8e2c24',
+        fillOpacity: 1
+      }).addTo(map);
+    }
+
+    const wasReturning = state.returningToDialog;
+    setDropPinMode(false, false);
+
+    if (wasReturning) {
+      dom.fieldLat.value = roundedLat;
+      dom.fieldLng.value = roundedLng;
+      dom.siteDialog.showModal();
+      showToast(`Location updated to ${formatCoords(roundedLat, roundedLng)}`);
+    } else {
+      openSiteDialog({ presetCoords: { lat: roundedLat, lng: roundedLng } });
+    }
+  }
+
+  /* --------------------------------------------------------------------------
+     Add / Edit Heritage Site Dialog
+     -------------------------------------------------------------------------- */
+
+  function openSiteDialog({ editSite = null, presetCoords = null } = {}) {
+    dom.formErrorBanner.classList.add('hidden');
+    dom.formErrorBanner.textContent = '';
+    state.uploadedImageDataUrl = '';
+
+    if (editSite) {
+      dom.dialogTitle.textContent = 'Edit Heritage Site';
+      dom.saveSiteBtn.textContent = 'Update Heritage Site';
+      dom.fieldId.value = editSite.id;
+      dom.fieldName.value = editSite.name || '';
+      dom.fieldGeorgian.value = editSite.georgianName || '';
+      dom.fieldCategory.value = CATEGORIES[editSite.category] ? editSite.category : 'archaeological';
+      dom.fieldEra.value = editSite.era || '';
+      dom.fieldPeriod.value = editSite.periodBucket || 'other';
+      dom.fieldCondition.value = editSite.condition || 'Preserved Structure';
+      dom.fieldArea.value = editSite.area || '';
+      dom.fieldLat.value = Number(editSite.lat).toFixed(5);
+      dom.fieldLng.value = Number(editSite.lng).toFixed(5);
+      dom.fieldSummary.value = editSite.summary || '';
+      dom.fieldDescription.value = editSite.description || '';
+      dom.fieldHighlights.value = (editSite.highlights || []).join(', ');
+      dom.fieldAccess.value = editSite.accessNotes || '';
+
+      if (editSite.imageUrl && editSite.imageUrl.startsWith('data:image/')) {
+        state.uploadedImageDataUrl = editSite.imageUrl;
+        dom.fieldImageUrl.value = '';
+        showPhotoPreview(editSite.imageUrl);
+      } else {
+        dom.fieldImageUrl.value = editSite.imageUrl || '';
+        if (editSite.imageUrl) {
+          showPhotoPreview(editSite.imageUrl);
+        } else {
+          hidePhotoPreview();
+        }
+      }
+    } else {
+      dom.siteForm.reset();
+      dom.dialogTitle.textContent = 'Add Cultural Heritage Site';
+      dom.saveSiteBtn.textContent = 'Save to Borjomi Atlas';
+      dom.fieldId.value = '';
+      hidePhotoPreview();
+
+      if (presetCoords) {
+        dom.fieldLat.value = presetCoords.lat;
+        dom.fieldLng.value = presetCoords.lng;
+      } else if (map) {
+        const c = map.getCenter();
+        dom.fieldLat.value = c.lat.toFixed(4);
+        dom.fieldLng.value = c.lng.toFixed(4);
+      } else {
+        dom.fieldLat.value = BORJOMI_CENTER[0];
+        dom.fieldLng.value = BORJOMI_CENTER[1];
+      }
+    }
+
+    dom.siteDialog.showModal();
+    dom.fieldName.focus();
+  }
+
+  function showPhotoPreview(src) {
+    const safe = sanitizeImageUrl(src);
+    if (!safe) {
+      hidePhotoPreview();
+      return;
+    }
+    dom.photoPreviewImg.src = safe;
+    dom.photoPreviewWrap.classList.remove('hidden');
+  }
+
+  function hidePhotoPreview() {
+    dom.photoPreviewImg.removeAttribute('src');
+    dom.photoPreviewWrap.classList.add('hidden');
+    dom.fieldImageFile.value = '';
+  }
+
+  function handleImageUpload(file) {
+    if (!file || !file.type.startsWith('image/')) {
+      showToast('Please select a valid image file.', true);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 900;
+        const scale = Math.min(1, maxW / img.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const compressed = canvas.toDataURL('image/jpeg', 0.78);
+        state.uploadedImageDataUrl = compressed;
+        dom.fieldImageUrl.value = '';
+        showPhotoPreview(compressed);
+        showToast('Photo ready to save.');
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function handleFormSubmit(e) {
+    e.preventDefault();
+    dom.formErrorBanner.classList.add('hidden');
+
+    const name = dom.fieldName.value.trim();
+    const lat = parseFloat(dom.fieldLat.value);
+    const lng = parseFloat(dom.fieldLng.value);
+    const summary = dom.fieldSummary.value.trim();
+
+    if (!name) {
+      return showFormError('Please enter a name for the cultural heritage site.');
+    }
+    if (!Number.isFinite(lat) || lat < 40.5 || lat > 44.0) {
+      return showFormError('Latitude must be a valid coordinate within Georgia (e.g., 41.8389).');
+    }
+    if (!Number.isFinite(lng) || lng < 39.5 || lng > 47.0) {
+      return showFormError('Longitude must be a valid coordinate within Georgia (e.g., 43.3792).');
+    }
+    if (!summary) {
+      return showFormError('Please provide a short one-sentence summary.');
+    }
+
+    const rawImgUrl = dom.fieldImageUrl.value.trim();
+    if (rawImgUrl && !sanitizeImageUrl(rawImgUrl)) {
+      return showFormError('Photo URL must begin with https:// or http://.');
+    }
+
+    const finalImageUrl = state.uploadedImageDataUrl || sanitizeImageUrl(rawImgUrl);
+    const highlights = dom.fieldHighlights.value
+      .split(',')
+      .map(item => item.trim())
+      .filter(Boolean);
+
+    const existingId = dom.fieldId.value.trim();
+    const existingIndex = existingId ? state.sites.findIndex(s => s.id === existingId) : -1;
+
+    const record = {
+      id: existingIndex >= 0 ? existingId : generateId(name),
+      name,
+      georgianName: dom.fieldGeorgian.value.trim(),
+      category: CATEGORIES[dom.fieldCategory.value] ? dom.fieldCategory.value : 'archaeological',
+      era: dom.fieldEra.value.trim() || 'Historical',
+      periodBucket: dom.fieldPeriod.value || 'other',
+      condition: dom.fieldCondition.value || 'Preserved Structure',
+      area: dom.fieldArea.value.trim() || 'Borjomi Municipality',
+      lat: Number(lat.toFixed(5)),
+      lng: Number(lng.toFixed(5)),
+      summary,
+      description: dom.fieldDescription.value.trim() || summary,
+      highlights,
+      accessNotes: dom.fieldAccess.value.trim(),
+      imageUrl: finalImageUrl,
+      isCustom: existingIndex >= 0 ? state.sites[existingIndex].isCustom : true
+    };
+
+    if (existingIndex >= 0) {
+      state.sites[existingIndex] = record;
+    } else {
+      state.sites.unshift(record);
+    }
+
+    if (!saveSites()) return;
+
+    // Ensure the new/updated site is visible even if filters were active
+    if (state.activeCategories.size > 0 && !state.activeCategories.has(record.category)) {
+      state.activeCategories.add(record.category);
+    }
+    if (state.eraFilter !== 'all' && state.eraFilter !== record.periodBucket) {
+      state.eraFilter = 'all';
+      dom.eraFilter.value = 'all';
+    }
+    if (state.searchQuery) {
+      state.searchQuery = '';
+      dom.searchInput.value = '';
+    }
+
+    dom.siteDialog.close();
+    if (tempPinMarker && map) {
+      map.removeLayer(tempPinMarker);
+      tempPinMarker = null;
+    }
+
+    selectSite(record.id, true);
+    showToast(existingIndex >= 0 ? `Updated "${record.name}"` : `Added "${record.name}" to the Borjomi Atlas!`);
+  }
+
+  function showFormError(msg) {
+    dom.formErrorBanner.textContent = msg;
+    dom.formErrorBanner.classList.remove('hidden');
+  }
+
+  function handleDeleteSite(site) {
+    const confirmed = window.confirm(`Remove "${site.name}" from your Borjomi Heritage Atlas?`);
+    if (!confirmed) return;
+
+    state.sites = state.sites.filter(s => s.id !== site.id);
+    saveSites();
+    closeDetailPanel();
+    showToast(`Removed "${site.name}"`);
+  }
+
+  /* --------------------------------------------------------------------------
+     Export / Import / Reset Data Tools
+     -------------------------------------------------------------------------- */
+
+  function downloadFile(content, filename, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function exportJson() {
+    const payload = {
+      atlas: 'Borjomi Heritage Atlas',
+      exportedAt: new Date().toISOString(),
+      sites: state.sites
+    };
+    downloadFile(JSON.stringify(payload, null, 2), 'borjomi-heritage-atlas.json', 'application/json');
+    showToast(`Exported ${state.sites.length} heritage sites (JSON).`);
+  }
+
+  function exportGeoJson() {
+    const geojson = {
+      type: 'FeatureCollection',
+      name: 'Borjomi Cultural Heritage Atlas',
+      features: state.sites.map(site => ({
+        type: 'Feature',
+        geometry: {
+          type: 'Point',
+          coordinates: [site.lng, site.lat]
+        },
+        properties: {
+          id: site.id,
+          name: site.name,
+          georgianName: site.georgianName || '',
+          category: site.category,
+          categoryLabel: getCategory(site.category).label,
+          era: site.era || '',
+          condition: site.condition || '',
+          area: site.area || '',
+          summary: site.summary || '',
+          description: site.description || '',
+          accessNotes: site.accessNotes || '',
+          isCustom: Boolean(site.isCustom)
+        }
+      }))
+    };
+    downloadFile(JSON.stringify(geojson, null, 2), 'borjomi-heritage-atlas.geojson', 'application/geo+json');
+    showToast(`Exported ${state.sites.length} sites as GeoJSON.`);
+  }
+
+  function handleImportJson(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        const incoming = Array.isArray(parsed) ? parsed : parsed.sites;
+        if (!Array.isArray(incoming)) {
+          throw new Error('JSON must contain a sites array.');
+        }
+
+        let addedCount = 0;
+        const existingIds = new Set(state.sites.map(s => s.id));
+
+        incoming.forEach(item => {
+          if (!isValidSiteObject(item)) return;
+          const id = item.id && !existingIds.has(item.id) ? String(item.id) : generateId(item.name);
+          if (existingIds.has(item.id)) return; // avoid exact duplicate IDs
+
+          state.sites.unshift({
+            id,
+            name: String(item.name).trim(),
+            georgianName: String(item.georgianName || '').trim(),
+            category: CATEGORIES[item.category] ? item.category : 'archaeological',
+            era: String(item.era || 'Historical').trim(),
+            periodBucket: item.periodBucket || 'other',
+            condition: String(item.condition || 'Preserved Structure').trim(),
+            area: String(item.area || 'Borjomi Municipality').trim(),
+            lat: Number(item.lat),
+            lng: Number(item.lng),
+            summary: String(item.summary || '').trim(),
+            description: String(item.description || item.summary || '').trim(),
+            highlights: Array.isArray(item.highlights) ? item.highlights.map(String) : [],
+            accessNotes: String(item.accessNotes || '').trim(),
+            imageUrl: sanitizeImageUrl(item.imageUrl),
+            isCustom: item.isCustom !== false
+          });
+          existingIds.add(id);
+          addedCount++;
+        });
+
+        saveSites();
+        renderAll();
+        dom.dataDialog.close();
+        showToast(addedCount > 0 ? `Imported ${addedCount} new heritage site(s)!` : 'All sites in that file were already on your map.');
+      } catch (err) {
+        showToast('Could not import file — invalid JSON format.', true);
+      }
+      dom.importJsonFile.value = '';
+    };
+    reader.readAsText(file);
+  }
+
+  function resetToDefaults() {
+    const ok = window.confirm('Restore the 17 original curated Borjomi heritage landmarks and clear custom additions?');
+    if (!ok) return;
+    state.sites = DEFAULT_SITES.map(s => ({ ...s }));
+    localStorage.removeItem(STORAGE_KEY);
+    closeDetailPanel();
+    dom.dataDialog.close();
+    renderAll();
+    fitMapToSites(state.sites);
+    showToast('Restored curated Borjomi Heritage defaults.');
+  }
+
+  /* --------------------------------------------------------------------------
+     Mobile Sidebar & Dialog Backdrop Fallback
+     -------------------------------------------------------------------------- */
+
+  function toggleMobileSidebar() {
+    const isOpen = dom.sidebar.classList.toggle('open');
+    dom.sidebarToggle.setAttribute('aria-expanded', String(isOpen));
+  }
+
+  function closeMobileSidebar() {
+    dom.sidebar.classList.remove('open');
+    dom.sidebarToggle.setAttribute('aria-expanded', 'false');
+  }
+
+  function enableBackdropLightDismiss(dialogEl) {
+    dialogEl.addEventListener('click', (e) => {
+      if (e.target === dialogEl) {
+        dialogEl.close();
+      }
+    });
+  }
+
+  /* --------------------------------------------------------------------------
+     Event Wiring & Boot
+     -------------------------------------------------------------------------- */
+
+  function bindEvents() {
+    dom.sidebarToggle.addEventListener('click', toggleMobileSidebar);
+    dom.themeToggle.addEventListener('click', toggleTheme);
+
+    dom.searchInput.addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      renderAll();
+    });
+
+    dom.clearSearchBtn.addEventListener('click', () => {
+      state.searchQuery = '';
+      dom.searchInput.value = '';
+      dom.searchInput.focus();
+      renderAll();
+    });
+
+    dom.eraFilter.addEventListener('change', (e) => {
+      state.eraFilter = e.target.value;
+      renderAll();
+    });
+
+    dom.customOnlyFilter.addEventListener('change', (e) => {
+      state.customOnly = e.target.checked;
+      renderAll();
+    });
+
+    dom.resetFiltersBtn.addEventListener('click', () => {
+      state.searchQuery = '';
+      state.activeCategories.clear();
+      state.eraFilter = 'all';
+      state.customOnly = false;
+      dom.searchInput.value = '';
+      dom.eraFilter.value = 'all';
+      dom.customOnlyFilter.checked = false;
+      renderAll();
+    });
+
+    dom.basemapBtns.forEach(btn => {
+      btn.addEventListener('click', () => setBasemap(btn.dataset.basemap));
+    });
+
+    dom.fitAllBtn.addEventListener('click', () => fitMapToSites(getFilteredSites()));
+    dom.centerBorjomiBtn.addEventListener('click', () => {
+      if (map) map.flyTo(BORJOMI_CENTER, BORJOMI_ZOOM, { duration: 0.65 });
+    });
+
+    dom.dropPinBtn.addEventListener('click', () => {
+      setDropPinMode(!state.dropPinMode, false);
+    });
+
+    dom.cancelDropPinBtn.addEventListener('click', () => {
+      const shouldReopen = state.returningToDialog;
+      setDropPinMode(false, false);
+      if (shouldReopen) dom.siteDialog.showModal();
+    });
+
+    dom.addSiteBtn.addEventListener('click', () => {
+      setDropPinMode(false, false);
+      openSiteDialog();
+    });
+
+    dom.closeDetailBtn.addEventListener('click', closeDetailPanel);
+
+    // Site Modal
+    dom.siteForm.addEventListener('submit', handleFormSubmit);
+    dom.closeSiteDialogBtn.addEventListener('click', () => dom.siteDialog.close());
+    dom.cancelSiteDialogBtn.addEventListener('click', () => dom.siteDialog.close());
+    dom.pickOnMapBtn.addEventListener('click', () => {
+      dom.siteDialog.close();
+      setDropPinMode(true, true);
+    });
+
+    dom.fieldImageUrl.addEventListener('input', () => {
+      state.uploadedImageDataUrl = '';
+      if (dom.fieldImageUrl.value.trim()) {
+        showPhotoPreview(dom.fieldImageUrl.value.trim());
+      } else {
+        hidePhotoPreview();
+      }
+    });
+
+    dom.fieldImageFile.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        handleImageUpload(e.target.files[0]);
+      }
+    });
+
+    dom.removePhotoBtn.addEventListener('click', () => {
+      state.uploadedImageDataUrl = '';
+      dom.fieldImageUrl.value = '';
+      hidePhotoPreview();
+    });
+
+    enableBackdropLightDismiss(dom.siteDialog);
+
+    // Data Tools Modal
+    dom.dataToolsBtn.addEventListener('click', () => dom.dataDialog.showModal());
+    dom.closeDataDialogBtn.addEventListener('click', () => dom.dataDialog.close());
+    dom.exportJsonBtn.addEventListener('click', exportJson);
+    dom.exportGeojsonBtn.addEventListener('click', exportGeoJson);
+    dom.importJsonFile.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        handleImportJson(e.target.files[0]);
+      }
+    });
+    dom.resetDefaultsBtn.addEventListener('click', resetToDefaults);
+    enableBackdropLightDismiss(dom.dataDialog);
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (state.dropPinMode) {
+          const shouldReopen = state.returningToDialog;
+          setDropPinMode(false, false);
+          if (shouldReopen) dom.siteDialog.showModal();
+        } else if (!dom.siteDialog.open && !dom.dataDialog.open && state.selectedId) {
+          closeDetailPanel();
+        }
+      }
+    });
+  }
+
+  function init() {
+    initTheme();
+    state.sites = loadSites();
+    initMap();
+    bindEvents();
+    renderAll();
+    // Gently fit all 16 Borjomi sites into view on initial load
+    setTimeout(() => fitMapToSites(state.sites), 180);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+
+  </script>
+</body>
+</html>
