@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Borjomi Heritage Atlas — Georgian Cultural Heritage Map</title>
+  <meta name="description" content="Interactive cultural heritage map of Borjomi Municipality and the historical Tori Gorge in Georgia — fortresses, medieval churches, monastery ruins, historic palaces, and landmarks.">
+
+  <!-- Fonts: Editorial Serif + Clean Sans + Authentic Georgian Script -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Noto+Serif+Georgian:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Leaflet Interactive Map -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#map-stage">Skip to Borjomi Map</a>
+
+  <div class="app-shell">
+    <!-- Top Atlas Header -->
+    <header class="top-bar">
+      <div class="brand">
+        <button type="button" id="sidebar-toggle" class="icon-btn mobile-only" aria-label="Toggle heritage catalog" aria-expanded="true" aria-controls="atlas-sidebar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <div class="brand-emblem" aria-hidden="true">
+          <!-- Stylized Georgian Bolnisi-inspired geometric emblem -->
+          <svg viewBox="0 0 36 36" fill="none">
+            <circle cx="18" cy="18" r="16.5" stroke="currentColor" stroke-width="1.5"/>
+            <circle cx="18" cy="18" r="13" stroke="currentColor" stroke-width="0.8" stroke-dasharray="2 2"/>
+            <path d="M18 6.5C19.8 11 21 13.5 23.5 14.5C21 16 19.5 17 18 18C16.5 17 15 16 12.5 14.5C15 13.5 16.2 11 18 6.5Z" fill="currentColor" opacity="0.9"/>
+            <path d="M18 29.5C16.2 25 15 22.5 12.5 21.5C15 20 16.5 19 18 18C19.5 19 21 20 23.5 21.5C21 22.5 19.8 25 18 29.5Z" fill="currentColor" opacity="0.9"/>
+            <path d="M6.5 18C11 16.2 13.5 15 14.5 12.5C16 15 17 16.5 18 18C17 19.5 16 21 14.5 23.5C13.5 21 11 19.8 6.5 18Z" fill="currentColor" opacity="0.9"/>
+            <path d="M29.5 18C25 19.8 22.5 21 21.5 23.5C20 21 19 19.5 18 18C19 16.5 20 15 21.5 12.5C22.5 15 25 16.2 29.5 18Z" fill="currentColor" opacity="0.9"/>
+            <circle cx="18" cy="18" r="2.2" fill="var(--surface-elevated)"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>Borjomi Heritage Atlas</h1>
+          <p class="brand-subtitle">
+            <span class="georgian-script" lang="ka">ბორჯომის კულტურული მემკვიდრეობის რუკა</span>
+            <span class="dot-sep" aria-hidden="true">·</span>
+            <span>Historical Tori Gorge</span>
+          </p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" id="drop-pin-btn" class="btn btn-secondary" aria-pressed="false" title="Click on the map to place a new heritage site">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+          <span>Drop Pin on Map</span>
+        </button>
+
+        <button type="button" id="add-site-btn" class="btn btn-primary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          <span>Add Heritage Site</span>
+        </button>
+
+        <button type="button" id="data-tools-btn" class="icon-btn" title="Export, import, or reset heritage data" aria-label="Export, import, or reset heritage data">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </button>
+
+        <button type="button" id="theme-toggle" class="icon-btn" title="Switch light or dark atlas theme" aria-label="Switch color theme">
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace: Sidebar Catalog + Interactive Map -->
+    <div class="workspace">
+      <!-- Left Heritage Explorer Sidebar -->
+      <aside id="atlas-sidebar" class="sidebar" aria-label="Heritage sites explorer">
+        <div class="sidebar-controls">
+          <div class="search-field">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+            <input type="search" id="search-input" placeholder="Search forts, churches, ruins…" aria-label="Search cultural heritage sites">
+            <button type="button" id="clear-search-btn" class="clear-search hidden" aria-label="Clear search">×</button>
+          </div>
+
+          <!-- Category Filter Chips -->
+          <div class="filter-section">
+            <div class="filter-header">
+              <span class="filter-label">Heritage Categories</span>
+              <button type="button" id="reset-filters-btn" class="text-btn hidden">Reset filters</button>
+            </div>
+            <div id="category-chips" class="category-chips" role="group" aria-label="Filter by heritage category"></div>
+          </div>
+
+          <!-- Secondary Filters Row -->
+          <div class="secondary-filters">
+            <label class="select-wrap">
+              <span class="sr-only">Filter by era</span>
+              <select id="era-filter" aria-label="Filter by historical period">
+                <option value="all">All Historical Eras</option>
+                <option value="early-medieval">Early Medieval (4th–10th c.)</option>
+                <option value="golden-age">Golden Age (11th–13th c.)</option>
+                <option value="late-medieval">Late Medieval (14th–18th c.)</option>
+                <option value="19th-20th-century">19th–20th Century</option>
+                <option value="other">Other / Unspecified</option>
+              </select>
+            </label>
+
+            <label class="toggle-chip">
+              <input type="checkbox" id="custom-only-filter">
+              <span>My Added Only</span>
+            </label>
+          </div>
+
+          <div class="stats-bar" aria-live="polite">
+            <span id="site-count-label">Showing 17 heritage sites</span>
+            <span id="custom-count-badge" class="custom-badge hidden">0 added by you</span>
+          </div>
+        </div>
+
+        <!-- Scrollable Heritage List -->
+        <div id="site-list" class="site-list" role="list" aria-label="Filtered cultural heritage sites"></div>
+      </aside>
+
+      <!-- Map Stage -->
+      <main id="map-stage" class="map-stage">
+        <div id="map" class="map-canvas" role="application" aria-label="Interactive map of Borjomi cultural heritage sites"></div>
+
+        <!-- Interactive Drop-Pin Banner -->
+        <div id="drop-pin-banner" class="drop-pin-banner hidden" role="status" aria-live="polite">
+          <div class="drop-pin-pulse" aria-hidden="true"></div>
+          <div class="drop-pin-copy">
+            <strong>Pin Placement Mode Active</strong>
+            <span>Click anywhere on the Borjomi map to mark the site location</span>
+          </div>
+          <button type="button" id="cancel-drop-pin" class="btn btn-ghost-light">Cancel</button>
+        </div>
+
+        <!-- Floating Map Controls: Basemap + View Actions -->
+        <div class="map-floating-controls">
+          <div class="basemap-switcher" role="group" aria-label="Map style">
+            <button type="button" class="basemap-btn active" data-basemap="topo" title="Topographic mountain relief">Terrain</button>
+            <button type="button" class="basemap-btn" data-basemap="voyager" title="Classic cartographic atlas">Atlas</button>
+            <button type="button" class="basemap-btn" data-basemap="satellite" title="Aerial satellite imagery">Satellite</button>
+            <button type="button" class="basemap-btn" data-basemap="light" title="Minimal clean map">Clean</button>
+          </div>
+
+          <div class="map-utility-group">
+            <button type="button" id="fit-all-btn" class="map-pill-btn" title="Fit all visible heritage sites in view">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+              <span>Fit All</span>
+            </button>
+            <button type="button" id="center-borjomi-btn" class="map-pill-btn" title="Center map on Borjomi Gorge">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+              <span>Borjomi</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Bottom-left Legend & Live Coordinates Readout -->
+        <div class="map-bottom-bar">
+          <div id="coords-readout" class="coords-chip" aria-label="Cursor coordinates">
+            41.8389° N, 43.3792° E · Borjomi Gorge
+          </div>
+        </div>
+
+        <!-- Site Detail Inspection Drawer -->
+        <section id="detail-panel" class="detail-panel hidden" aria-label="Selected heritage site details" aria-live="polite">
+          <button type="button" id="close-detail-btn" class="detail-close-btn" aria-label="Close site details">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+          <div id="detail-content" class="detail-content"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Native Modal Dialog: Add / Edit Heritage Site -->
+  <dialog id="site-dialog" class="atlas-dialog" closedby="any" aria-labelledby="dialog-title">
+    <form id="site-form" class="dialog-form" novalidate>
+      <header class="dialog-header">
+        <div>
+          <p class="dialog-eyebrow">Borjomi Heritage Registry</p>
+          <h2 id="dialog-title">Add Cultural Heritage Site</h2>
+        </div>
+        <button type="button" id="close-site-dialog" class="icon-btn" aria-label="Close dialog">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </header>
+
+      <div class="dialog-body">
+        <input type="hidden" id="site-id">
+        <div id="form-error-banner" class="form-error-banner hidden" role="alert"></div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="field-name">Site Name (English) <span class="req">*</span></label>
+            <input type="text" id="field-name" name="name" required maxlength="120" placeholder="e.g., Sakire Medieval Tower">
+          </div>
+          <div class="field">
+            <label for="field-georgian">Georgian Name <span class="opt">(ქართულად)</span></label>
+            <input type="text" id="field-georgian" name="georgianName" maxlength="120" placeholder="მაგ., საკირეს კოშკი" class="georgian-input">
+          </div>
+        </div>
+
+        <div class="form-grid-3">
+          <div class="field">
+            <label for="field-category">Heritage Category <span class="req">*</span></label>
+            <select id="field-category" name="category" required>
+              <option value="fortress">Fortresses & Towers</option>
+              <option value="church">Churches & Basilicas</option>
+              <option value="monastery">Monasteries & Ruins</option>
+              <option value="palace">Palaces & Historic Estates</option>
+              <option value="landmark">Bridges & Landmarks</option>
+              <option value="archaeological">Archaeological & Other</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="field-era">Century / Year Built</label>
+            <input type="text" id="field-era" name="era" maxlength="60" placeholder="e.g., 10th–11th Century">
+          </div>
+          <div class="field">
+            <label for="field-period">Historical Period</label>
+            <select id="field-period" name="periodBucket">
+              <option value="early-medieval">Early Medieval (4–10c)</option>
+              <option value="golden-age">Golden Age (11–13c)</option>
+              <option value="late-medieval">Late Medieval (14–18c)</option>
+              <option value="19th-20th-century">19th–20th Century</option>
+              <option value="other">Other / Unknown</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="field-condition">Preservation Status</label>
+            <select id="field-condition" name="condition">
+              <option value="Atmospheric Ruins">Atmospheric Ruins</option>
+              <option value="Preserved Structure">Preserved Structure</option>
+              <option value="Active Monastery">Active Monastery</option>
+              <option value="Active Monument">Active Monument</option>
+              <option value="Partially Restored">Partially Restored</option>
+              <option value="Archaeological Site">Archaeological Site</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="field-area">Village / Gorge Location</label>
+            <input type="text" id="field-area" name="area" maxlength="90" placeholder="e.g., Qvibisi, Borjomi Gorge">
+          </div>
+        </div>
+
+        <!-- Coordinates Picker Block -->
+        <fieldset class="coords-fieldset">
+          <legend>Map Coordinates <span class="req">*</span></legend>
+          <div class="coords-row">
+            <div class="field">
+              <label for="field-lat">Latitude (N)</label>
+              <input type="number" id="field-lat" name="lat" step="0.0001" min="40.5" max="44.0" required placeholder="41.8389">
+            </div>
+            <div class="field">
+              <label for="field-lng">Longitude (E)</label>
+              <input type="number" id="field-lng" name="lng" step="0.0001" min="39.5" max="47.0" required placeholder="43.3792">
+            </div>
+            <button type="button" id="pick-on-map-btn" class="btn btn-secondary pick-map-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              <span>Pick on Map</span>
+            </button>
+          </div>
+          <p class="field-hint">Tip: Borjomi Municipality sits roughly around 41.70°–41.92° N, 43.15°–43.60° E.</p>
+        </fieldset>
+
+        <div class="field">
+          <label for="field-summary">Short Summary <span class="req">*</span></label>
+          <input type="text" id="field-summary" name="summary" required maxlength="200" placeholder="One-sentence overview shown on the atlas card">
+        </div>
+
+        <div class="field">
+          <label for="field-description">Historical & Architectural Description</label>
+          <textarea id="field-description" name="description" rows="3" maxlength="2000" placeholder="History, inscriptions, frescoes, defensive purpose, or local legends…"></textarea>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="field-highlights">Key Highlights <span class="opt">(comma-separated)</span></label>
+            <input type="text" id="field-highlights" name="highlights" placeholder="Stone bell tower, Carved cross, Hilltop views">
+          </div>
+          <div class="field">
+            <label for="field-access">Visitor / Trail Notes</label>
+            <input type="text" id="field-access" name="accessNotes" placeholder="e.g., 20-min forest trail from village road">
+          </div>
+        </div>
+
+        <!-- Optional Photo Upload or URL -->
+        <div class="photo-section">
+          <label for="field-image-url">Photograph <span class="opt">(optional — paste URL or upload image)</span></label>
+          <div class="photo-inputs">
+            <input type="url" id="field-image-url" name="imageUrl" placeholder="https://example.com/photo.jpg">
+            <label class="btn btn-secondary file-upload-btn">
+              <input type="file" id="field-image-file" accept="image/*" class="sr-only">
+              <span>Upload Photo</span>
+            </label>
+          </div>
+          <div id="photo-preview-wrap" class="photo-preview-wrap hidden">
+            <img id="photo-preview-img" alt="Heritage site photo preview">
+            <button type="button" id="remove-photo-btn" class="text-btn danger">Remove photo</button>
+          </div>
+        </div>
+      </div>
+
+      <footer class="dialog-footer">
+        <button type="button" id="cancel-site-dialog" class="btn btn-ghost">Cancel</button>
+        <button type="submit" id="save-site-btn" class="btn btn-primary">Save to Borjomi Atlas</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Native Modal Dialog: Export / Import / Reset Data -->
+  <dialog id="data-dialog" class="atlas-dialog atlas-dialog-sm" closedby="any" aria-labelledby="data-dialog-title">
+    <div class="dialog-form">
+      <header class="dialog-header">
+        <div>
+          <p class="dialog-eyebrow">Atlas Collection</p>
+          <h2 id="data-dialog-title">Export, Import & Backup</h2>
+        </div>
+        <button type="button" id="close-data-dialog" class="icon-btn" aria-label="Close dialog">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </header>
+
+      <div class="dialog-body data-tools-body">
+        <p class="dialog-intro">
+          Your added heritage sites and edits are saved automatically in your browser. Export your atlas to back it up, share with researchers, or open in GIS tools.
+        </p>
+
+        <div class="data-card">
+          <h3>Export Atlas</h3>
+          <div class="data-btn-row">
+            <button type="button" id="export-json-btn" class="btn btn-secondary">Download JSON</button>
+            <button type="button" id="export-geojson-btn" class="btn btn-secondary">Download GeoJSON</button>
+          </div>
+        </div>
+
+        <div class="data-card">
+          <h3>Import Sites (JSON)</h3>
+          <p class="small-muted">Merge previously exported heritage sites into your current map without losing existing pins.</p>
+          <label class="btn btn-secondary file-upload-btn">
+            <input type="file" id="import-json-file" accept=".json,application/json" class="sr-only">
+            <span>Choose JSON File to Merge</span>
+          </label>
+        </div>
+
+        <div class="data-card danger-card">
+          <h3>Reset to Curated Defaults</h3>
+          <p class="small-muted">Restores the 17 original Borjomi heritage landmarks and clears custom additions.</p>
+          <button type="button" id="reset-defaults-btn" class="btn btn-danger-outline">Reset Atlas Data</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Toast Notification Region -->
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Leaflet Script & App Modules -->
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
