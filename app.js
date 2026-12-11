@@ -1,7 +1,8 @@
 /**
  * Borjomi Heritage Atlas — Main Application Logic
- * Public read-only heritage atlas backed by sites.json, with owner-only GitHub Curator Mode
- * that verifies repository write permission and publishes changes live to GitHub Pages.
+ * Bilingual (English / Georgian) public read-only heritage atlas backed by sites.json,
+ * with owner-only GitHub Curator Mode that verifies repository write permission
+ * and publishes changes live to GitHub Pages.
  */
 
 (() => {
@@ -16,11 +17,13 @@
   const TOKEN_LOCAL_KEY = 'borjomi_curator_token_local';
   const DRAFT_STORAGE_KEY = 'borjomi_curator_draft_v1';
   const THEME_KEY = 'borjomi_atlas_theme';
+  const LANG_KEY = 'borjomi_atlas_lang';
 
   const BORJOMI_CENTER = [41.816, 43.368];
   const BORJOMI_ZOOM = 11;
 
   const CATEGORIES = window.BORJOMI_CATEGORIES;
+  const I18N = window.BORJOMI_I18N;
   const DEFAULT_SITES = window.BORJOMI_DEFAULT_SITES;
 
   const IS_LOCAL_ENV =
@@ -30,16 +33,18 @@
 
   // Application State
   const state = {
+    lang: 'en',
     sites: [],
     publishedSites: [],
     selectedId: null,
     searchQuery: '',
-    activeCategories: new Set(), // empty = all categories
+    activeCategories: new Set(),
     eraFilter: 'all',
     basemap: 'topo',
     dropPinMode: false,
     returningToDialog: false,
     uploadedImageDataUrl: '',
+    lastCursorLatLng: { lat: 41.8389, lng: 43.3792 },
 
     // Curator Auth State (strictly false for public visitors)
     isCurator: false,
@@ -96,6 +101,9 @@
     siteCountLabel: document.getElementById('site-count-label'),
     unsavedCountBadge: document.getElementById('unsaved-count-badge'),
     siteList: document.getElementById('site-list'),
+
+    langBtns: document.querySelectorAll('.lang-btn'),
+    brandSubPrimary: document.getElementById('brand-sub-primary'),
 
     mapEl: document.getElementById('map'),
     dropPinBtn: document.getElementById('drop-pin-btn'),
@@ -156,6 +164,14 @@
     fieldDescription: document.getElementById('field-description'),
     fieldHighlights: document.getElementById('field-highlights'),
     fieldAccess: document.getElementById('field-access'),
+
+    fieldEraKa: document.getElementById('field-era-ka'),
+    fieldAreaKa: document.getElementById('field-area-ka'),
+    fieldSummaryKa: document.getElementById('field-summary-ka'),
+    fieldDescriptionKa: document.getElementById('field-description-ka'),
+    fieldHighlightsKa: document.getElementById('field-highlights-ka'),
+    fieldAccessKa: document.getElementById('field-access-ka'),
+
     fieldImageUrl: document.getElementById('field-image-url'),
     fieldImageFile: document.getElementById('field-image-file'),
     photoPreviewWrap: document.getElementById('photo-preview-wrap'),
@@ -172,6 +188,115 @@
     themeToggle: document.getElementById('theme-toggle'),
     toastRegion: document.getElementById('toast-region')
   };
+
+  /* --------------------------------------------------------------------------
+     Internationalization (EN / KA) Helpers
+     -------------------------------------------------------------------------- */
+
+  function t(key, ...args) {
+    const dict = I18N[state.lang] || I18N.en;
+    const val = dict[key] !== undefined ? dict[key] : I18N.en[key];
+    if (typeof val === 'function') return val(...args);
+    return val ?? key;
+  }
+
+  function getCategory(catId) {
+    return CATEGORIES[catId] || CATEGORIES.archaeological;
+  }
+
+  function getCategoryLabel(catId) {
+    const cat = getCategory(catId);
+    return state.lang === 'ka' ? cat.georgian : cat.label;
+  }
+
+  function getCategoryAltLabel(catId) {
+    const cat = getCategory(catId);
+    return state.lang === 'ka' ? cat.label : cat.georgian;
+  }
+
+  function getConditionLabel(condition) {
+    const dict = (I18N[state.lang] && I18N[state.lang].conditions) || {};
+    return dict[condition] || condition || '';
+  }
+
+  function getLocalizedSite(site) {
+    const isKa = state.lang === 'ka';
+    const primaryName = isKa ? (site.georgianName || site.name) : site.name;
+    const secondaryName = isKa
+      ? (site.georgianName ? site.name : '')
+      : (site.georgianName || '');
+
+    return {
+      primaryName,
+      secondaryName,
+      secondaryLang: isKa ? 'en' : 'ka',
+      era: isKa ? (site.eraKa || site.era || '') : (site.era || ''),
+      area: isKa
+        ? (site.areaKa || site.area || t('borjomiMunicipality'))
+        : (site.area || t('borjomiMunicipality')),
+      condition: getConditionLabel(site.condition),
+      summary: isKa ? (site.summaryKa || site.summary || '') : (site.summary || ''),
+      description: isKa
+        ? (site.descriptionKa || site.description || site.summaryKa || site.summary || t('noDescription'))
+        : (site.description || site.summary || t('noDescription')),
+      highlights: isKa
+        ? (Array.isArray(site.highlightsKa) && site.highlightsKa.length ? site.highlightsKa : (site.highlights || []))
+        : (site.highlights || []),
+      accessNotes: isKa ? (site.accessNotesKa || site.accessNotes || '') : (site.accessNotes || '')
+    };
+  }
+
+  function initLanguage() {
+    const saved = localStorage.getItem(LANG_KEY);
+    state.lang = saved === 'ka' ? 'ka' : 'en';
+    applyStaticTranslations();
+  }
+
+  function setLanguage(lang) {
+    const normalized = lang === 'ka' ? 'ka' : 'en';
+    if (state.lang === normalized) return;
+    state.lang = normalized;
+    localStorage.setItem(LANG_KEY, normalized);
+
+    applyStaticTranslations();
+    updateCuratorUI();
+    renderAll();
+
+    if (state.selectedId) {
+      const current = state.sites.find(s => s.id === state.selectedId);
+      if (current) renderDetailPanel(current);
+    }
+  }
+
+  function applyStaticTranslations() {
+    document.documentElement.lang = state.lang;
+    document.title = t('pageTitle');
+
+    dom.langBtns.forEach(btn => {
+      const active = btn.dataset.lang === state.lang;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const key = el.getAttribute('data-i18n');
+      if (key) el.textContent = t(key);
+    });
+
+    dom.searchInput.placeholder = t('searchPlaceholder');
+
+    if (dom.brandSubPrimary) {
+      dom.brandSubPrimary.classList.toggle('georgian-script', state.lang === 'en');
+      dom.brandSubPrimary.lang = state.lang === 'en' ? 'ka' : 'en';
+    }
+
+    updateCoordsReadout();
+  }
+
+  function updateCoordsReadout() {
+    const { lat, lng } = state.lastCursorLatLng;
+    dom.coordsReadout.textContent = `${formatCoords(lat, lng)} · ${t('borjomiGorge')}`;
+  }
 
   /* --------------------------------------------------------------------------
      Utilities: Escaping, Validation, Encoding, Toasts
@@ -203,10 +328,6 @@
       binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
     }
     return btoa(binary);
-  }
-
-  function getCategory(catId) {
-    return CATEGORIES[catId] || CATEGORIES.archaeological;
   }
 
   function generateId(name) {
@@ -246,31 +367,41 @@
   }
 
   function normalizeSite(item) {
-    return {
+    const out = {
       id: String(item.id || generateId(item.name)).trim(),
       name: String(item.name).trim(),
       georgianName: String(item.georgianName || '').trim(),
       category: CATEGORIES[item.category] ? item.category : 'archaeological',
       era: String(item.era || 'Historical').trim(),
+      eraKa: String(item.eraKa || '').trim(),
       periodBucket: item.periodBucket || 'other',
       condition: String(item.condition || 'Preserved Structure').trim(),
       area: String(item.area || 'Borjomi Municipality').trim(),
+      areaKa: String(item.areaKa || '').trim(),
       lat: Number(Number(item.lat).toFixed(5)),
       lng: Number(Number(item.lng).toFixed(5)),
       summary: String(item.summary || '').trim(),
+      summaryKa: String(item.summaryKa || '').trim(),
       description: String(item.description || item.summary || '').trim(),
+      descriptionKa: String(item.descriptionKa || '').trim(),
       highlights: Array.isArray(item.highlights)
         ? item.highlights.map(h => String(h).trim()).filter(Boolean)
         : [],
+      highlightsKa: Array.isArray(item.highlightsKa)
+        ? item.highlightsKa.map(h => String(h).trim()).filter(Boolean)
+        : [],
       accessNotes: String(item.accessNotes || '').trim(),
+      accessNotesKa: String(item.accessNotesKa || '').trim(),
       imageUrl: sanitizeImageUrl(item.imageUrl)
     };
+    return out;
   }
 
   function cloneSites(list) {
     return list.map(s => ({
       ...s,
-      highlights: Array.isArray(s.highlights) ? [...s.highlights] : []
+      highlights: Array.isArray(s.highlights) ? [...s.highlights] : [],
+      highlightsKa: Array.isArray(s.highlightsKa) ? [...s.highlightsKa] : []
     }));
   }
 
@@ -418,53 +549,50 @@
 
     if (state.selectedId) {
       const current = state.sites.find(s => s.id === state.selectedId);
-      if (current) {
-        renderDetailPanel(current);
-      } else {
-        closeDetailPanel();
-      }
+      if (current) renderDetailPanel(current);
+      else closeDetailPanel();
     }
     if (map) {
       setTimeout(() => map.invalidateSize(), 60);
     }
-    showToast('Signed out of Curator Mode.');
+    showToast(state.lang === 'ka' ? 'კურატორის რეჟიმი დახურულია.' : 'Signed out of Curator Mode.');
   }
 
   function updateCuratorUI() {
     if (!state.isCurator) {
-      dom.curatorBtnLabel.textContent = 'Curator';
-      dom.curatorAuthBtn.title = 'Curator Sign-In (Owner Only)';
+      dom.curatorBtnLabel.textContent = t('curatorBtn');
+      dom.curatorAuthBtn.title = t('curatorDialogTitle');
       dom.unsavedCountBadge.classList.add('hidden');
       return;
     }
 
     const isLocalPreview = state.curatorModeType === 'local-preview';
-    dom.curatorBtnLabel.textContent = isLocalPreview ? 'Local Preview' : `@${state.curatorUser}`;
-    dom.curatorAuthBtn.title = 'Curator Mode Active';
+    dom.curatorBtnLabel.textContent = isLocalPreview ? t('curatorLocal') : `@${state.curatorUser}`;
+    dom.curatorAuthBtn.title = t('curatorModeTitle');
     dom.curatorIdentity.textContent = isLocalPreview
-      ? 'Local Preview Mode'
-      : `Curator (@${state.curatorUser})`;
+      ? t('curatorLocalTitle')
+      : `${t('curatorBtn')} (@${state.curatorUser})`;
 
     dom.curatorBar.classList.toggle('has-changes', state.hasPendingChanges);
     dom.discardDraftBtn.classList.toggle('hidden', !state.hasPendingChanges || state.isPublishing);
     dom.unsavedCountBadge.classList.toggle('hidden', !state.hasPendingChanges);
 
     if (state.isPublishing) {
-      dom.curatorDirtyStatus.textContent = 'Publishing sites.json to GitHub…';
+      dom.curatorDirtyStatus.textContent = t('curatorStatusPublishing');
       dom.publishLiveBtn.disabled = true;
-      dom.publishBtnLabel.textContent = 'Publishing…';
+      dom.publishBtnLabel.textContent = t('publishing');
     } else if (state.hasPendingChanges) {
       dom.curatorDirtyStatus.textContent = isLocalPreview
-        ? 'Draft edits saved locally (sign in with GitHub token to publish live)'
-        : 'Unpublished edits — click Publish Live to update the public map';
+        ? t('curatorStatusLocalDirty')
+        : t('curatorStatusDirty');
       dom.publishLiveBtn.disabled = false;
-      dom.publishBtnLabel.textContent = isLocalPreview ? 'Download sites.json' : 'Publish Live';
+      dom.publishBtnLabel.textContent = isLocalPreview ? t('downloadSitesJson') : t('publishLive');
     } else {
       dom.curatorDirtyStatus.textContent = isLocalPreview
-        ? 'No local draft edits yet'
-        : 'All heritage sites match live borjomi-heritage.github.io';
+        ? t('curatorStatusLocalClean')
+        : t('curatorStatusLive');
       dom.publishLiveBtn.disabled = true;
-      dom.publishBtnLabel.textContent = 'Published';
+      dom.publishBtnLabel.textContent = t('published');
     }
   }
 
@@ -492,7 +620,6 @@
     };
 
     try {
-      // 1. Fetch current SHA of sites.json (if it already exists)
       let currentSha = undefined;
       const getRes = await fetch(`${apiUrl}?ref=${GITHUB_BRANCH}&t=${Date.now()}`, { headers, cache: 'no-store' });
       if (getRes.ok) {
@@ -502,7 +629,6 @@
         throw new Error(`Could not read ${SITES_PATH} on GitHub (HTTP ${getRes.status}).`);
       }
 
-      // 2. Commit updated sites.json directly to main
       const cleanSites = state.sites.map(normalizeSite);
       const jsonContent = JSON.stringify(cleanSites, null, 2) + '\n';
       const payload = {
@@ -527,7 +653,9 @@
       state.sites = cloneSites(cleanSites);
       state.hasPendingChanges = false;
       localStorage.removeItem(DRAFT_STORAGE_KEY);
-      showToast('Published live! GitHub Pages updates for everyone in ~30–60 seconds.');
+      showToast(state.lang === 'ka'
+        ? 'გამოქვეყნებულია! საიტი ყველასთვის განახლდება ~30–60 წამში.'
+        : 'Published live! GitHub Pages updates for everyone in ~30–60 seconds.');
     } catch (err) {
       console.error('Publish failed:', err);
       showToast(err.message || 'Publish failed. Check your Curator token.', true);
@@ -554,7 +682,7 @@
       if (stillThere) renderDetailPanel(stillThere);
       else closeDetailPanel();
     }
-    showToast('Reverted to live published heritage sites.');
+    showToast(state.lang === 'ka' ? 'ცვლილებები გაუქმდა.' : 'Reverted to live published heritage sites.');
   }
 
   async function tryAutoRestoreCuratorSession() {
@@ -613,7 +741,8 @@
     setBasemap('topo');
 
     map.on('mousemove', (e) => {
-      dom.coordsReadout.textContent = `${formatCoords(e.latlng.lat, e.latlng.lng)} · Borjomi Gorge`;
+      state.lastCursorLatLng = { lat: e.latlng.lat, lng: e.latlng.lng };
+      updateCoordsReadout();
     });
 
     map.on('click', (e) => {
@@ -676,15 +805,16 @@
 
     filteredSites.forEach(site => {
       const isSelected = site.id === state.selectedId;
+      const loc = getLocalizedSite(site);
       const marker = L.marker([site.lat, site.lng], {
         icon: createPinIcon(site, isSelected),
         zIndexOffset: isSelected ? 800 : 0,
-        title: site.name
+        title: loc.primaryName
       });
 
       const tooltipHtml = `
-        <div>${escapeHtml(site.name)}</div>
-        <div style="font-size:0.7rem;opacity:0.72;font-weight:500;">${escapeHtml(site.era || getCategory(site.category).label)}</div>
+        <div>${escapeHtml(loc.primaryName)}</div>
+        <div style="font-size:0.7rem;opacity:0.72;font-weight:500;">${escapeHtml(loc.era || getCategoryLabel(site.category))}</div>
       `;
 
       marker.bindTooltip(tooltipHtml, {
@@ -731,16 +861,24 @@
         return false;
       }
       if (q) {
+        const cat = getCategory(site.category);
         const haystack = [
           site.name,
           site.georgianName,
           site.area,
+          site.areaKa,
           site.era,
+          site.eraKa,
           site.condition,
+          getConditionLabel(site.condition),
           site.summary,
+          site.summaryKa,
           site.description,
-          getCategory(site.category).label,
-          ...(site.highlights || [])
+          site.descriptionKa,
+          cat.label,
+          cat.georgian,
+          ...(site.highlights || []),
+          ...(site.highlightsKa || [])
         ].join(' ').toLowerCase();
         if (!haystack.includes(q)) return false;
       }
@@ -765,7 +903,7 @@
       btn.setAttribute('aria-pressed', String(state.activeCategories.has(cat.id)));
       btn.innerHTML = `
         <span class="chip-dot" aria-hidden="true"></span>
-        <span>${escapeHtml(cat.label)}</span>
+        <span>${escapeHtml(getCategoryLabel(cat.id))}</span>
         <span class="chip-count">${counts[cat.id] || 0}</span>
       `;
       btn.addEventListener('click', () => {
@@ -792,8 +930,8 @@
     const total = state.sites.length;
     const shown = filteredSites.length;
     dom.siteCountLabel.textContent = shown === total
-      ? `Showing all ${total} heritage sites`
-      : `Showing ${shown} of ${total} sites`;
+      ? t('showingAll', total)
+      : t('showingFiltered', shown, total);
 
     dom.siteList.innerHTML = '';
 
@@ -801,21 +939,16 @@
       const empty = document.createElement('div');
       empty.className = 'empty-state';
       empty.innerHTML = `
-        <h3>No Matching Monuments</h3>
-        <p>${state.isCurator
-          ? 'Try clearing a filter, or add a new Borjomi heritage site to the registry.'
-          : 'Try clearing or adjusting your search and category filters.'}</p>
+        <h3>${escapeHtml(t('noResultsTitle'))}</h3>
+        <p>${escapeHtml(state.isCurator ? t('noResultsCurator') : t('noResultsPublic'))}</p>
       `;
       const actionBtn = document.createElement('button');
       actionBtn.type = 'button';
       actionBtn.className = state.isCurator ? 'btn btn-primary' : 'btn btn-secondary';
-      actionBtn.textContent = state.isCurator ? '+ Add Heritage Site' : 'Reset Filters';
+      actionBtn.textContent = state.isCurator ? t('addSiteShort') : t('resetFiltersBtn');
       actionBtn.addEventListener('click', () => {
-        if (state.isCurator) {
-          openSiteDialog();
-        } else {
-          resetFilters();
-        }
+        if (state.isCurator) openSiteDialog();
+        else resetFilters();
       });
       empty.appendChild(actionBtn);
       dom.siteList.appendChild(empty);
@@ -824,6 +957,7 @@
 
     filteredSites.forEach(site => {
       const cat = getCategory(site.category);
+      const loc = getLocalizedSite(site);
       const card = document.createElement('button');
       card.type = 'button';
       card.role = 'listitem';
@@ -833,15 +967,15 @@
 
       card.innerHTML = `
         <div class="site-card-top">
-          <span class="site-card-cat">${cat.iconSvg}<span>${escapeHtml(cat.label)}</span></span>
-          ${site.era ? `<span class="site-card-era">${escapeHtml(site.era)}</span>` : ''}
+          <span class="site-card-cat">${cat.iconSvg}<span>${escapeHtml(getCategoryLabel(site.category))}</span></span>
+          ${loc.era ? `<span class="site-card-era">${escapeHtml(loc.era)}</span>` : ''}
         </div>
-        <h3 class="site-card-title">${escapeHtml(site.name)}</h3>
-        ${site.georgianName ? `<div class="site-card-ka" lang="ka">${escapeHtml(site.georgianName)}</div>` : ''}
-        <p class="site-card-summary">${escapeHtml(site.summary || site.description || '')}</p>
+        <h3 class="site-card-title">${escapeHtml(loc.primaryName)}</h3>
+        ${loc.secondaryName ? `<div class="site-card-ka" lang="${loc.secondaryLang}">${escapeHtml(loc.secondaryName)}</div>` : ''}
+        <p class="site-card-summary">${escapeHtml(loc.summary || loc.description)}</p>
         <div class="site-card-footer">
-          <span>${escapeHtml(site.area || 'Borjomi Municipality')}</span>
-          <span>${escapeHtml(site.condition || '')}</span>
+          <span>${escapeHtml(loc.area)}</span>
+          <span>${escapeHtml(loc.condition)}</span>
         </div>
       `;
 
@@ -906,20 +1040,22 @@
 
   function renderDetailPanel(site) {
     const cat = getCategory(site.category);
+    const loc = getLocalizedSite(site);
     const safeImg = sanitizeImageUrl(site.imageUrl);
     const gmapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${site.lat},${site.lng}`)}`;
-    const highlights = Array.isArray(site.highlights) ? site.highlights.filter(Boolean) : [];
+    const highlights = Array.isArray(loc.highlights) ? loc.highlights.filter(Boolean) : [];
+    const altCatLang = state.lang === 'ka' ? 'en' : 'ka';
 
     const heroMarkup = safeImg
       ? `
         <div class="detail-hero has-photo" style="--hero-color: ${cat.color}">
-          <img class="detail-hero-photo" src="${escapeHtml(safeImg)}" alt="${escapeHtml(site.name)}">
+          <img class="detail-hero-photo" src="${escapeHtml(safeImg)}" alt="${escapeHtml(loc.primaryName)}">
           <div class="detail-hero-overlay">
             <div class="detail-badge-row">
-              <span class="detail-cat-badge">${cat.iconSvg}<span>${escapeHtml(cat.label)}</span></span>
+              <span class="detail-cat-badge">${cat.iconSvg}<span>${escapeHtml(getCategoryLabel(site.category))}</span></span>
             </div>
-            <h2>${escapeHtml(site.name)}</h2>
-            ${site.georgianName ? `<p class="detail-hero-ka" lang="ka">${escapeHtml(site.georgianName)}</p>` : ''}
+            <h2>${escapeHtml(loc.primaryName)}</h2>
+            ${loc.secondaryName ? `<p class="detail-hero-ka" lang="${loc.secondaryLang}">${escapeHtml(loc.secondaryName)}</p>` : ''}
           </div>
         </div>
       `
@@ -931,19 +1067,18 @@
             <path d="M60 14L72 48L106 60L72 72L60 106L48 72L14 60L48 48Z" fill="currentColor"/>
           </svg>
           <div class="detail-badge-row">
-            <span class="detail-cat-badge">${cat.iconSvg}<span>${escapeHtml(cat.label)}</span></span>
+            <span class="detail-cat-badge">${cat.iconSvg}<span>${escapeHtml(getCategoryLabel(site.category))}</span></span>
           </div>
-          <h2>${escapeHtml(site.name)}</h2>
-          ${site.georgianName ? `<p class="detail-hero-ka" lang="ka">${escapeHtml(site.georgianName)}</p>` : ''}
+          <h2>${escapeHtml(loc.primaryName)}</h2>
+          ${loc.secondaryName ? `<p class="detail-hero-ka" lang="${loc.secondaryLang}">${escapeHtml(loc.secondaryName)}</p>` : ''}
         </div>
       `;
 
-    // Edit & Delete controls are ONLY rendered in Curator Mode
     const curatorActionsMarkup = state.isCurator
       ? `
         <div class="detail-actions curator-only">
-          <button type="button" id="detail-edit-btn" class="btn btn-secondary">Edit Details</button>
-          <button type="button" id="detail-delete-btn" class="btn btn-danger-outline">Delete Site</button>
+          <button type="button" id="detail-edit-btn" class="btn btn-secondary">${escapeHtml(t('editDetails'))}</button>
+          <button type="button" id="detail-delete-btn" class="btn btn-danger-outline">${escapeHtml(t('deleteSite'))}</button>
         </div>
       `
       : '';
@@ -953,49 +1088,49 @@
       <div class="detail-body">
         <div class="detail-meta-grid">
           <div class="meta-tile">
-            <span class="meta-tile-label">Century / Era</span>
-            <span class="meta-tile-value">${escapeHtml(site.era || 'Historical')}</span>
+            <span class="meta-tile-label">${escapeHtml(t('metaEra'))}</span>
+            <span class="meta-tile-value">${escapeHtml(loc.era || '—')}</span>
           </div>
           <div class="meta-tile">
-            <span class="meta-tile-label">Condition</span>
-            <span class="meta-tile-value">${escapeHtml(site.condition || 'Heritage Site')}</span>
+            <span class="meta-tile-label">${escapeHtml(t('metaCondition'))}</span>
+            <span class="meta-tile-value">${escapeHtml(loc.condition || '—')}</span>
           </div>
           <div class="meta-tile">
-            <span class="meta-tile-label">Location</span>
-            <span class="meta-tile-value">${escapeHtml(site.area || 'Borjomi Gorge')}</span>
+            <span class="meta-tile-label">${escapeHtml(t('metaLocation'))}</span>
+            <span class="meta-tile-value">${escapeHtml(loc.area)}</span>
           </div>
           <div class="meta-tile">
-            <span class="meta-tile-label">Category (KA)</span>
-            <span class="meta-tile-value georgian-script" lang="ka">${escapeHtml(cat.georgian)}</span>
+            <span class="meta-tile-label">${escapeHtml(t('metaCategoryAlt'))}</span>
+            <span class="meta-tile-value${altCatLang === 'ka' ? ' georgian-script' : ''}" lang="${altCatLang}">${escapeHtml(getCategoryAltLabel(site.category))}</span>
           </div>
         </div>
 
         <div class="detail-section">
-          <h3>Historical Overview</h3>
-          <p class="detail-narrative">${escapeHtml(site.description || site.summary || 'No description provided yet.')}</p>
+          <h3>${escapeHtml(t('detailOverview'))}</h3>
+          <p class="detail-narrative">${escapeHtml(loc.description)}</p>
         </div>
 
         ${highlights.length > 0 ? `
           <div class="detail-section">
-            <h3>Architectural &amp; Cultural Highlights</h3>
+            <h3>${escapeHtml(t('detailHighlights'))}</h3>
             <ul class="highlights-list">
               ${highlights.map(h => `<li>${escapeHtml(h)}</li>`).join('')}
             </ul>
           </div>
         ` : ''}
 
-        ${site.accessNotes ? `
+        ${loc.accessNotes ? `
           <div class="detail-section">
-            <h3>Access &amp; Visiting Notes</h3>
-            <div class="access-box">${escapeHtml(site.accessNotes)}</div>
+            <h3>${escapeHtml(t('detailAccess'))}</h3>
+            <div class="access-box">${escapeHtml(loc.accessNotes)}</div>
           </div>
         ` : ''}
 
         <div class="coords-action-bar">
           <span>${escapeHtml(formatCoords(site.lat, site.lng))}</span>
           <div class="coords-action-links">
-            <button type="button" class="text-btn" id="copy-coords-btn">Copy</button>
-            <a href="${escapeHtml(gmapsUrl)}" target="_blank" rel="noopener noreferrer" class="text-btn">Google Maps ↗</a>
+            <button type="button" class="text-btn" id="copy-coords-btn">${escapeHtml(t('copy'))}</button>
+            <a href="${escapeHtml(gmapsUrl)}" target="_blank" rel="noopener noreferrer" class="text-btn">${escapeHtml(t('googleMaps'))}</a>
           </div>
         </div>
 
@@ -1011,7 +1146,7 @@
         const text = `${site.lat.toFixed(5)}, ${site.lng.toFixed(5)}`;
         try {
           await navigator.clipboard.writeText(text);
-          showToast(`Copied coordinates: ${text}`);
+          showToast(state.lang === 'ka' ? `კოორდინატები დაკოპირდა: ${text}` : `Copied coordinates: ${text}`);
         } catch {
           showToast(text);
         }
@@ -1099,8 +1234,8 @@
     state.uploadedImageDataUrl = '';
 
     if (editSite) {
-      dom.dialogTitle.textContent = 'Edit Heritage Site';
-      dom.saveSiteBtn.textContent = 'Update Draft';
+      dom.dialogTitle.textContent = t('editorEditTitle');
+      dom.saveSiteBtn.textContent = t('updateDraft');
       dom.fieldId.value = editSite.id;
       dom.fieldName.value = editSite.name || '';
       dom.fieldGeorgian.value = editSite.georgianName || '';
@@ -1116,6 +1251,13 @@
       dom.fieldHighlights.value = (editSite.highlights || []).join(', ');
       dom.fieldAccess.value = editSite.accessNotes || '';
 
+      dom.fieldEraKa.value = editSite.eraKa || '';
+      dom.fieldAreaKa.value = editSite.areaKa || '';
+      dom.fieldSummaryKa.value = editSite.summaryKa || '';
+      dom.fieldDescriptionKa.value = editSite.descriptionKa || '';
+      dom.fieldHighlightsKa.value = (editSite.highlightsKa || []).join(', ');
+      dom.fieldAccessKa.value = editSite.accessNotesKa || '';
+
       if (editSite.imageUrl && editSite.imageUrl.startsWith('data:image/')) {
         state.uploadedImageDataUrl = editSite.imageUrl;
         dom.fieldImageUrl.value = '';
@@ -1127,8 +1269,8 @@
       }
     } else {
       dom.siteForm.reset();
-      dom.dialogTitle.textContent = 'Add Cultural Heritage Site';
-      dom.saveSiteBtn.textContent = 'Save to Draft';
+      dom.dialogTitle.textContent = t('editorAddTitle');
+      dom.saveSiteBtn.textContent = t('saveToDraft');
       dom.fieldId.value = '';
       hidePhotoPreview();
 
@@ -1223,10 +1365,7 @@
     }
 
     const finalImageUrl = state.uploadedImageDataUrl || sanitizeImageUrl(rawImgUrl);
-    const highlights = dom.fieldHighlights.value
-      .split(',')
-      .map(item => item.trim())
-      .filter(Boolean);
+    const splitList = (val) => val.split(',').map(item => item.trim()).filter(Boolean);
 
     const existingId = dom.fieldId.value.trim();
     const existingIndex = existingId ? state.sites.findIndex(s => s.id === existingId) : -1;
@@ -1237,15 +1376,21 @@
       georgianName: dom.fieldGeorgian.value.trim(),
       category: dom.fieldCategory.value,
       era: dom.fieldEra.value.trim() || 'Historical',
+      eraKa: dom.fieldEraKa.value.trim(),
       periodBucket: dom.fieldPeriod.value || 'other',
       condition: dom.fieldCondition.value || 'Preserved Structure',
       area: dom.fieldArea.value.trim() || 'Borjomi Municipality',
+      areaKa: dom.fieldAreaKa.value.trim(),
       lat,
       lng,
       summary,
+      summaryKa: dom.fieldSummaryKa.value.trim(),
       description: dom.fieldDescription.value.trim() || summary,
-      highlights,
+      descriptionKa: dom.fieldDescriptionKa.value.trim(),
+      highlights: splitList(dom.fieldHighlights.value),
+      highlightsKa: splitList(dom.fieldHighlightsKa.value),
       accessNotes: dom.fieldAccess.value.trim(),
+      accessNotesKa: dom.fieldAccessKa.value.trim(),
       imageUrl: finalImageUrl
     });
 
@@ -1276,9 +1421,10 @@
     }
 
     selectSite(record.id, true);
+    const displayName = getLocalizedSite(record).primaryName;
     showToast(existingIndex >= 0
-      ? `Updated "${record.name}" — click Publish Live when ready.`
-      : `Added "${record.name}" — click Publish Live to make it public.`);
+      ? (state.lang === 'ka' ? `განახლდა „${displayName}“ — დააჭირეთ „გამოქვეყნებას“.` : `Updated "${displayName}" — click Publish Live when ready.`)
+      : (state.lang === 'ka' ? `დაემატა „${displayName}“ — დააჭირეთ „გამოქვეყნებას“.` : `Added "${displayName}" — click Publish Live to make it public.`));
   }
 
   function showFormError(msg) {
@@ -1288,13 +1434,20 @@
 
   function handleDeleteSite(site) {
     if (!state.isCurator) return;
-    const confirmed = window.confirm(`Remove "${site.name}" from the Borjomi Heritage Atlas?`);
+    const displayName = getLocalizedSite(site).primaryName;
+    const confirmed = window.confirm(
+      state.lang === 'ka'
+        ? `წავშალოთ „${displayName}“ ბორჯომის მემკვიდრეობის ატლასიდან?`
+        : `Remove "${displayName}" from the Borjomi Heritage Atlas?`
+    );
     if (!confirmed) return;
 
     state.sites = state.sites.filter(s => s.id !== site.id);
     saveCuratorDraft();
     closeDetailPanel();
-    showToast(`Removed "${site.name}" — click Publish Live to update the public map.`);
+    showToast(state.lang === 'ka'
+      ? `წაიშალა „${displayName}“ — დააჭირეთ „გამოქვეყნებას“.`
+      : `Removed "${displayName}" — click Publish Live to update the public map.`);
   }
 
   /* --------------------------------------------------------------------------
@@ -1420,6 +1573,11 @@
     dom.sidebarToggle.addEventListener('click', toggleMobileSidebar);
     dom.themeToggle.addEventListener('click', toggleTheme);
 
+    // Language Switcher (EN / KA)
+    dom.langBtns.forEach(btn => {
+      btn.addEventListener('click', () => setLanguage(btn.dataset.lang));
+    });
+
     dom.searchInput.addEventListener('input', (e) => {
       state.searchQuery = e.target.value;
       renderAll();
@@ -1477,7 +1635,7 @@
       }
 
       dom.verifyCuratorBtn.disabled = true;
-      dom.verifyCuratorBtn.textContent = 'Verifying…';
+      dom.verifyCuratorBtn.textContent = t('verifying');
 
       try {
         const { username } = await verifyGitHubToken(token);
@@ -1490,13 +1648,13 @@
         dom.curatorTokenInput.value = '';
         dom.curatorDialog.close();
         unlockCurator({ mode: 'github', username, token });
-        showToast(`Curator Mode unlocked for @${username}.`);
+        showToast(state.lang === 'ka' ? `კურატორის რეჟიმი გაიხსნა (@${username}).` : `Curator Mode unlocked for @${username}.`);
       } catch (err) {
         dom.curatorErrorBanner.textContent = err.message || 'Verification failed.';
         dom.curatorErrorBanner.classList.remove('hidden');
       } finally {
         dom.verifyCuratorBtn.disabled = false;
-        dom.verifyCuratorBtn.textContent = 'Verify & Unlock';
+        dom.verifyCuratorBtn.textContent = t('verifyUnlock');
       }
     });
 
@@ -1505,7 +1663,7 @@
         if (!IS_LOCAL_ENV) return;
         dom.curatorDialog.close();
         unlockCurator({ mode: 'local-preview', username: 'local' });
-        showToast('Local Preview Curator Mode unlocked.');
+        showToast(state.lang === 'ka' ? 'ლოკალური კურატორის რეჟიმი გაიხსნა.' : 'Local Preview Curator Mode unlocked.');
       });
     }
 
@@ -1591,6 +1749,7 @@
 
   async function init() {
     initTheme();
+    initLanguage();
     initMap();
     bindEvents();
 
@@ -1602,7 +1761,6 @@
 
     setTimeout(() => fitMapToSites(state.sites), 180);
 
-    // Silently restore verified Curator session if owner previously signed in on this browser
     await tryAutoRestoreCuratorSession();
   }
 
